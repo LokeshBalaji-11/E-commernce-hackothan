@@ -1,10 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  ShoppingBag, Search, ShieldCheck, Activity, Layers, CheckCircle2, 
+  Sparkles, TrendingUp, AlertTriangle, ArrowRight, X, Sliders, RefreshCcw, 
+  ChevronRight, Star
+} from 'lucide-react';
+import { useStore } from '../../src/store/useStore';
 import { Preloader } from '@/components/Preloader';
-import { Button } from '@/components/Button';
-import { Card } from '@/components/Card';
-import { Badge } from '@/components/Badge';
 import { AgentGraph } from '@/components/AgentGraph';
 import { ApprovalQueueComponent } from '@/components/ApprovalQueueComponent';
 import { ActivityFeed } from '@/components/ActivityFeed';
@@ -13,23 +17,36 @@ import { ConciergeChat } from '@/components/ConciergeChat';
 import { NegotiationPanel } from '@/components/NegotiationPanel';
 import { CartDrawer } from '@/components/CartDrawer';
 import { mockEventReplayer } from '../../src/contracts/mockServer';
-import { AgentActivity, ApprovalQueueItem, SystemEvent, AgentName } from '../../src/contracts/types';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8000';
-const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === '1' || true;
+import { AgentActivity, ApprovalQueueItem, SystemEvent } from '../../src/contracts/types';
 
 export default function DemoPage() {
+  const { 
+    products, 
+    cart, 
+    addToCart, 
+    removeFromCart, 
+    updateCartQty, 
+    clearCart,
+    priceOverrides,
+    applyPrice,
+    rollbackPrice,
+    bundles,
+    sizingFlags
+  } = useStore();
+
   const [loaded, setLoaded] = useState(false);
+  const [controlPlaneOpen, setControlPlaneOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'graph' | 'approvals' | 'audit' | 'negotiation'>('overview');
+  
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [cartOpen, setCartOpen] = useState(false);
+
+  // Agent control plane simulated state
   const [activities, setActivities] = useState<AgentActivity[]>([]);
   const [approvalItems, setApprovalItems] = useState<ApprovalQueueItem[]>([]);
-  const [currentMargin, setCurrentMargin] = useState(0.12);
+  const [currentMargin, setCurrentMargin] = useState(0.24);
   const [marginFloor, setMarginFloor] = useState(0.20);
-  const [returnBannerActive, setReturnBannerActive] = useState(false);
-  const [loadingAction, setLoadingAction] = useState<string | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [cartItems, setCartItems] = useState<Array<{ sku: string; name: string; price: number; quantity: number }>>([]);
-  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
 
   useEffect(() => {
     setActivities([
@@ -49,344 +66,433 @@ export default function DemoPage() {
         proposal_id: 'prop_price_882',
         agent: 'Ops & Pricing',
         action_type: 'PRICE_UPDATE',
-        payload: '{"sku": "SKU-8821", "old_price": 50.0, "new_price": 42.50}',
+        payload: JSON.stringify({ sku: 'SKU-8821', old_price: 50.0, new_price: 42.50 }),
         status: 'pending',
         created_at: new Date().toISOString()
       }
     ]);
 
-    if (USE_MOCKS) {
-      const unsubscribe = mockEventReplayer.subscribe((evt: SystemEvent) => {
-        setActivities(prev => [
-          {
-            agent: evt.source_agent,
-            read: 'event_bus',
-            wrote: evt.event_type,
-            timestamp: evt.timestamp,
-            reasoning: `Processed event: ${evt.event_type}`,
-            provider: 'MOCK',
-            latency_ms: Math.floor(Math.random() * 50) + 10
-          },
-          ...prev
-        ]);
-      });
-      return unsubscribe;
-    }
-  }, []);
-
-  const handleAddToCart = (product: { name: string; sku: string; price: number }) => {
-    setCartItems(prev => {
-      const existing = prev.find(i => i.sku === product.sku);
-      if (existing) {
-        return prev.map(i => i.sku === product.sku ? { ...i, quantity: i.quantity + 1 } : i);
-      }
-      return [...prev, { ...product, quantity: 1 }];
-    });
-    setCartOpen(true);
-  };
-
-  const handleSimulateReturns = () => {
-    setLoadingAction('returns');
-    setTimeout(() => {
-      if (USE_MOCKS) {
-        mockEventReplayer.replaySequence('return-to-catalog', item => {
-          if (item && item.action_type) {
-            setApprovalItems(prev => [item, ...prev]);
-          }
-        });
-      }
-      setReturnBannerActive(true);
-      setLoadingAction(null);
-    }, 600);
-  };
-
-  const handleAgeInventory = () => {
-    setLoadingAction('inventory');
-    setActiveTab('negotiation');
-    setTimeout(() => {
-      if (USE_MOCKS) {
-        mockEventReplayer.replaySequence('dead-stock-negotiation', item => {
-          if (item && item.proposal_id) {
-            setApprovalItems(prev => [item, ...prev]);
-          }
-        });
-      }
-      setLoadingAction(null);
-    }, 600);
-  };
-
-  const handleRunConflict = () => {
-    setLoadingAction('conflict');
-    setActiveTab('negotiation');
-    setTimeout(() => {
+    const unsubscribe = mockEventReplayer.subscribe((evt: SystemEvent) => {
       setActivities(prev => [
         {
-          agent: 'Sentinel',
-          read: 'negotiation_threads',
-          wrote: 'approval_queue',
-          handed_off_to: 'Merchant Co-Pilot',
-          timestamp: new Date().toISOString(),
-          reasoning: 'Intercepted price conflict: Ops & Pricing markdown violated Profit Guard floor.',
-          provider: 'GROQ',
-          latency_ms: 184
+          agent: evt.source_agent,
+          read: 'event_bus',
+          wrote: evt.event_type,
+          timestamp: evt.timestamp,
+          reasoning: `Processed event: ${evt.event_type}`,
+          provider: 'MOCK',
+          latency_ms: Math.floor(Math.random() * 40) + 10
         },
         ...prev
       ]);
-      setLoadingAction(null);
-    }, 600);
-  };
+    });
+    return unsubscribe;
+  }, []);
 
-  const handleResetDemo = () => {
-    setLoadingAction('reset');
-    setTimeout(() => {
-      setReturnBannerActive(false);
-      setCurrentMargin(0.24);
-      setApprovalItems([
-        {
-          proposal_id: 'prop_price_882',
-          agent: 'Ops & Pricing',
-          action_type: 'PRICE_UPDATE',
-          payload: '{"sku": "SKU-8821", "old_price": 50.0, "new_price": 42.50}',
-          status: 'pending',
-          created_at: new Date().toISOString()
-        }
-      ]);
-      setLoadingAction(null);
-    }, 600);
-  };
+  const categories = ['All', 'Outerwear', 'Knitwear', 'Denim', 'Accessories', 'Footwear'];
 
-  const handleDecide = (proposalId: string, decision: 'approve' | 'reject' | 'rollback') => {
-    setApprovalItems(prev =>
-      prev.map(item =>
-        item.proposal_id === proposalId
-          ? {
-              ...item,
-              status: decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'rolled_back'
-            }
-          : item
-      )
-    );
-  };
+  const filteredProducts = products.filter(p => {
+    const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
+    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          p.tags.some(t => t.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCat && matchesSearch;
+  });
 
-  const handleResolution = (winner: AgentName) => {
-    setActivities(prev => [
-      {
-        agent: winner,
-        read: 'negotiation_threads',
-        wrote: 'approval_queue',
-        timestamp: new Date().toISOString(),
-        reasoning: `Negotiation consensus reached. Winning policy enforced by ${winner}.`,
-        provider: 'MOCK',
-        latency_ms: 45
-      },
-      ...prev
-    ]);
-  };
+  const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <>
+    <div className="min-h-screen bg-neutral-950 text-neutral-100 font-sans selection:bg-indigo-500 selection:text-white relative">
       {!loaded && <Preloader onComplete={() => setLoaded(true)} />}
 
-      <main className="min-h-screen grid grid-cols-1 lg:grid-cols-2 w-full">
-        {/* LEFT: Editorial Light Storefront */}
-        <section className="bg-[#F6F3EE] text-[#111] p-8 md:p-12 flex flex-col justify-between border-r border-gray-300/50 selection:bg-black selection:text-white relative">
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <span className="font-mono text-xs uppercase tracking-widest text-gray-500">
-                [COMMERCEOS // EDITORIAL STOREFRONT]
+      {/* Sticky Glass Top Nav */}
+      <header className="sticky top-0 z-40 backdrop-blur-xl bg-neutral-950/80 border-b border-neutral-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between gap-4">
+          
+          {/* Wordmark */}
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+              <Sparkles className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <span className="font-bold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-neutral-200 to-neutral-400">
+                CommerceOS
               </span>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setCartOpen(true)}
-                  className="font-mono text-xs bg-black text-white px-3 py-1.5 rounded-lg flex items-center gap-2 cursor-pointer hover:bg-gray-800"
-                >
-                  🛒 Cart ({cartItems.reduce((a, b) => a + b.quantity, 0)})
-                </button>
-                <span className="font-mono text-xs text-emerald-700 bg-emerald-100 px-2 py-1 rounded-full font-medium">
-                  ● Sentinel Guard Active
+              <span className="text-[10px] block font-mono text-indigo-400 tracking-wider uppercase">
+                Multi-Agent Control Plane
+              </span>
+            </div>
+          </div>
+
+          {/* Search Input */}
+          <div className="hidden md:flex items-center relative max-w-md w-full">
+            <Search className="absolute left-3.5 w-4 h-4 text-neutral-400" />
+            <input
+              type="text"
+              placeholder="Search products, SKUs, tags..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-neutral-900/90 border border-neutral-800 rounded-full pl-10 pr-4 py-2 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-all"
+            />
+          </div>
+
+          {/* Right Actions */}
+          <div className="flex items-center gap-3">
+            
+            {/* Agent Control Plane Pill */}
+            <button
+              onClick={() => setControlPlaneOpen(true)}
+              className="group flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 transition-all cursor-pointer shadow-sm hover:shadow-indigo-500/10"
+            >
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              </span>
+              <span className="text-xs font-medium text-neutral-300 group-hover:text-white">
+                Agent Control Plane
+              </span>
+              <Activity className="w-3.5 h-3.5 text-indigo-400 ml-0.5" />
+            </button>
+
+            {/* Cart Button with Count Badge */}
+            <button
+              onClick={() => setCartOpen(true)}
+              className="relative p-2.5 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-300 hover:text-white transition-all cursor-pointer"
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {totalCartCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-indigo-600 text-white rounded-full text-[10px] font-bold flex items-center justify-center shadow-md">
+                  {totalCartCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+        </div>
+      </header>
+
+      {/* Mobile Search Bar */}
+      <div className="md:hidden px-4 py-3 bg-neutral-950 border-b border-neutral-900">
+        <div className="relative w-full">
+          <Search className="absolute left-3.5 w-4 h-4 text-neutral-400" />
+          <input
+            type="text"
+            placeholder="Search products, SKUs, tags..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-neutral-900 border border-neutral-800 rounded-full pl-10 pr-4 py-2 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-indigo-500"
+          />
+        </div>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+        
+        {/* Hero Section */}
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-neutral-900/80 via-neutral-900/40 to-transparent border border-neutral-800/80 p-8 sm:p-12 lg:p-16 flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="max-w-2xl space-y-6 z-10">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium">
+              <Sparkles className="w-3.5 h-3.5" /> Autonomous Multi-Agent Store State
+            </div>
+            <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">
+              Intelligence meets <br />
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+                autonomous retail.
+              </span>
+            </h1>
+            <p className="text-neutral-400 text-base sm:text-lg leading-relaxed">
+              Five specialized AI agents collaborate in real-time to optimize pricing, curate collections, prevent margin violations with Profit Guard, and resolve customer support loops autonomously.
+            </p>
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <button
+                onClick={() => setControlPlaneOpen(true)}
+                className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm flex items-center gap-2 shadow-lg shadow-indigo-600/30 transition-all cursor-pointer"
+              >
+                Explore Control Plane <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href="#catalog"
+                className="px-6 py-3 rounded-xl bg-neutral-800/80 hover:bg-neutral-800 text-neutral-200 font-medium text-sm border border-neutral-700/60 transition-all"
+              >
+                Browse Live Catalog
+              </a>
+            </div>
+          </div>
+
+          {/* Decorative Gradient Shape */}
+          <div className="relative w-full lg:w-96 h-80 flex items-center justify-center">
+            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-600/20 via-purple-600/20 to-pink-600/20 rounded-3xl blur-2xl transform rotate-6 scale-95"></div>
+            <div className="relative w-full h-full rounded-2xl bg-neutral-900/90 border border-neutral-800 p-6 flex flex-col justify-between shadow-2xl backdrop-blur-md">
+              <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                  <span className="text-sm font-semibold text-white">Profit Guard Active</span>
+                </div>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Floor: 20%
                 </span>
               </div>
-            </div>
-
-            {returnBannerActive && (
-              <div className="bg-amber-100 border border-amber-300 text-amber-900 p-4 rounded-xl text-xs font-mono animate-slideDown flex justify-between items-center">
-                <span>⚠️ Sizing & Return Advisory: Aero Wool Overcoat has a 14% higher return rate due to sleeve length. Concierge is advising customers.</span>
-                <button onClick={() => setReturnBannerActive(false)} className="text-amber-700 font-bold px-2">×</button>
-              </div>
-            )}
-
-            <div className="space-y-3 pt-4">
-              <h1 className="text-4xl md:text-5xl font-bold tracking-tight font-display">
-                Autonomous Curated Lifestyle.
-              </h1>
-              <p className="text-gray-600 text-sm max-w-md font-sans">
-                Real-time multi-agent oversight optimizing product discovery, pricing margins, and fulfillment integrity.
-              </p>
-            </div>
-
-            {/* Product Grid with Hover Image-Zoom & Quick Add */}
-            <div className="pt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { name: 'Aero Wool Overcoat', price: 199.00, sku: 'SKU-JKT-001', tag: 'High Return Risk' },
-                { name: 'Urban Puffer Jacket', price: 89.00, sku: 'SKU-JKT-002', tag: 'Optimal Margin' },
-              ].map(p => (
-                <div
-                  key={p.sku}
-                  onClick={() => setSelectedProduct(p)}
-                  className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-3 group hover:shadow-md transition-all cursor-pointer overflow-hidden relative"
-                >
-                  <div className="w-full h-32 bg-gray-100 rounded-xl overflow-hidden mb-3 relative">
-                    <div className="absolute inset-0 bg-gradient-to-tr from-gray-200 to-gray-300 group-hover:scale-105 transition-transform duration-500 flex items-center justify-center font-mono text-xs text-gray-500">
-                      [PRODUCT IMAGE]
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-start">
-                    <span className="font-mono text-xs text-gray-400">{p.sku}</span>
-                    <span className="text-[10px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full font-mono">
-                      {p.tag}
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-lg font-display">{p.name}</h3>
-                  <div className="flex justify-between items-center pt-2">
-                    <span className="font-mono font-bold text-base">${p.price.toFixed(2)}</span>
-                    <div className="flex gap-2" onClick={e => e.stopPropagation()}>
-                      <Button size="sm" variant="secondary" onClick={() => handleAddToCart(p)}>
-                        Quick Add
-                      </Button>
-                    </div>
-                  </div>
+              <div className="space-y-3 py-2">
+                <div className="flex justify-between text-xs text-neutral-400">
+                  <span>Sentinel Intercepts</span>
+                  <span className="text-neutral-200 font-mono">1,428</span>
                 </div>
-              ))}
-            </div>
-
-            {selectedProduct && (
-              <div className="p-4 bg-white border border-gray-300 rounded-xl space-y-3 animate-fadeIn shadow-lg">
-                <div className="flex justify-between items-center">
-                  <h4 className="font-display font-bold text-lg">{selectedProduct.name} Details</h4>
-                  <button onClick={() => setSelectedProduct(null)} className="text-gray-500 font-bold">×</button>
+                <div className="flex justify-between text-xs text-neutral-400">
+                  <span>Margin Violations Blocked</span>
+                  <span className="text-emerald-400 font-mono">42</span>
                 </div>
-                <p className="text-xs text-gray-600 font-sans">
-                  Curated with premium wool and structured tailoring. Concierge notes: Runs true to size.
-                </p>
-                <div className="flex justify-between items-center font-mono text-xs">
-                  <span>Price: ${selectedProduct.price.toFixed(2)}</span>
-                  <Button size="sm" onClick={() => handleAddToCart(selectedProduct)}>Add to Cart</Button>
+                <div className="flex justify-between text-xs text-neutral-400">
+                  <span>Active Agentic Nodes</span>
+                  <span className="text-indigo-400 font-mono">5 / 5 Live</span>
                 </div>
               </div>
-            )}
+              <div className="bg-neutral-950 rounded-xl p-3 border border-neutral-800/80 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                  <span className="text-xs font-mono text-neutral-300">SKU-8821 Margin Safe</span>
+                </div>
+                <span className="text-xs text-indigo-400 font-medium">Verified</span>
+              </div>
+            </div>
           </div>
-
-          <div className="pt-8 border-t border-gray-300 flex justify-between items-center text-xs text-gray-500 font-mono">
-            <span>TEAM IRREGULARS // HACKATHON</span>
-            <span>STOREFRONT V0.1</span>
-          </div>
-
-          <ConciergeChat />
-          <CartDrawer
-            isOpen={cartOpen}
-            onClose={() => setCartOpen(false)}
-            items={cartItems}
-            onRemove={sku => setCartItems(prev => prev.filter(i => i.sku !== sku))}
-            onCheckout={() => alert('Proceeding to secure checkout via CommerceOS gateway.')}
-          />
         </section>
 
-        {/* RIGHT: Dark Control Plane */}
-        <section className="bg-[#07080C] text-white p-8 md:p-12 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <span className="font-mono text-xs uppercase tracking-widest text-indigo-400">
-                [CONTROL PLANE // MULTI-AGENT ORCHESTRATION]
-              </span>
-              <div className="flex gap-1 font-mono text-xs bg-white/5 p-1 rounded-xl border border-white/10 overflow-x-auto">
-                {(['overview', 'graph', 'approvals', 'audit', 'negotiation'] as const).map(tab => (
+        {/* Category Filter Chips */}
+        <section id="catalog" className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-white">Curated Collections</h2>
+              <p className="text-sm text-neutral-400">Live products managed by CommerceOS multi-agent engine.</p>
+            </div>
+            
+            <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0">
+              {categories.map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-4 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25'
+                      : 'bg-neutral-900 text-neutral-400 hover:text-white border border-neutral-800'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Responsive Product Grid (4 columns desktop, 2 mobile) */}
+          {filteredProducts.length === 0 ? (
+            <div className="py-20 text-center rounded-3xl bg-neutral-900/40 border border-neutral-800">
+              <p className="text-neutral-400 text-sm">No products found matching your search or category.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {filteredProducts.map(product => {
+                const hasOverride = priceOverrides[product.sku];
+                const activePrice = hasOverride ? hasOverride.price : product.price;
+                const sizingNote = sizingFlags[product.sku];
+
+                return (
+                  <div
+                    key={product.sku}
+                    className="group relative rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800/80 hover:border-neutral-700 transition-all duration-300 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl"
+                  >
+                    <div>
+                      {/* Top banner / accent */}
+                      <div className={`h-40 w-full bg-gradient-to-br ${product.accent} p-4 relative flex flex-col justify-between`}>
+                        <div className="flex items-center justify-between">
+                          <span className="px-2 py-1 rounded-md bg-black/40 backdrop-blur-md text-[10px] font-mono text-white tracking-wide">
+                            {product.sku}
+                          </span>
+                          {product.tags[0] && (
+                            <span className="px-2 py-1 rounded-md bg-white/20 backdrop-blur-md text-[10px] font-medium text-white">
+                              {product.tags[0]}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Rating */}
+                        <div className="flex items-center gap-1 text-white/90 text-xs font-medium">
+                          <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />
+                          <span>{product.rating}</span>
+                          <span className="text-white/60">({product.reviewCount})</span>
+                        </div>
+                      </div>
+
+                      {/* Info */}
+                      <div className="p-4 space-y-2">
+                        <div className="text-xs text-indigo-400 font-medium uppercase tracking-wider">
+                          {product.category}
+                        </div>
+                        <h3 className="font-semibold text-neutral-100 text-sm sm:text-base group-hover:text-indigo-300 transition-colors">
+                          {product.name}
+                        </h3>
+                        <p className="text-xs text-neutral-400 line-clamp-2">
+                          {product.description}
+                        </p>
+
+                        {sizingNote && (
+                          <div className="flex items-start gap-1.5 p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 text-[11px]">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{sizingNote}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-4 pt-0 space-y-3">
+                      <div className="flex items-baseline justify-between">
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-lg font-bold text-white font-mono">
+                            ${activePrice.toFixed(2)}
+                          </span>
+                          {hasOverride && (
+                            <span className="text-xs text-neutral-500 line-through font-mono">
+                              ${hasOverride.prevPrice.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs text-neutral-400 font-mono">
+                          Stock: {product.stock}
+                        </span>
+                      </div>
+
+                      <button
+                        onClick={() => addToCart({ sku: product.sku, name: product.name, price: activePrice })}
+                        className="w-full py-2.5 rounded-xl bg-neutral-800 hover:bg-indigo-600 text-neutral-200 hover:text-white font-medium text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" /> Add to Cart
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+      </main>
+
+      {/* Slide-Over Agent Control Plane */}
+      <AnimatePresence>
+        {controlPlaneOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.6 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setControlPlaneOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50"
+            />
+
+            {/* Slide-Over Panel (520px, Dark Glass) */}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed top-0 right-0 bottom-0 w-full sm:w-[520px] bg-neutral-950/95 backdrop-blur-xl border-l border-neutral-800 z-50 flex flex-col shadow-2xl overflow-hidden"
+            >
+              {/* Header */}
+              <div className="p-6 border-b border-neutral-800 flex items-center justify-between bg-neutral-900/50">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+                    <Activity className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-bold text-white text-base">Agent Control Plane</h2>
+                    <p className="text-xs text-neutral-400">Multi-Agent State & Profit Guard Engine</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setControlPlaneOpen(false)}
+                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-400 hover:text-white transition-all cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Tabs */}
+              <div className="flex border-b border-neutral-800 bg-neutral-900/30 px-4 overflow-x-auto">
+                {[
+                  { id: 'overview', label: 'Overview' },
+                  { id: 'graph', label: 'Agent Graph' },
+                  { id: 'approvals', label: 'Approvals' },
+                  { id: 'audit', label: 'Audit Log' },
+                  { id: 'negotiation', label: 'Negotiation' },
+                ].map(tab => (
                   <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`px-3 py-1 rounded-lg transition-colors cursor-pointer capitalize whitespace-nowrap ${
-                      activeTab === tab ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white'
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`px-4 py-3 text-xs font-medium border-b-2 whitespace-nowrap transition-all cursor-pointer ${
+                      activeTab === tab.id
+                        ? 'border-indigo-500 text-white'
+                        : 'border-transparent text-neutral-400 hover:text-neutral-200'
                     }`}
                   >
-                    {tab}
+                    {tab.label}
                   </button>
                 ))}
               </div>
-            </div>
 
-            {/* Demo Control Bar */}
-            <div className="p-3 bg-white/5 rounded-xl border border-white/10 flex flex-wrap gap-2 items-center justify-between">
-              <span className="font-mono text-xs text-gray-400">DEMO TRIGGERS:</span>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" onClick={handleSimulateReturns} disabled={loadingAction !== null}>
-                  {loadingAction === 'returns' ? 'Simulating...' : 'Simulate 5 Returns'}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={handleAgeInventory} disabled={loadingAction !== null}>
-                  {loadingAction === 'inventory' ? 'Aging...' : 'Age Inventory'}
-                </Button>
-                <Button size="sm" variant="secondary" onClick={handleRunConflict} disabled={loadingAction !== null}>
-                  {loadingAction === 'conflict' ? 'Running...' : 'Run Conflict Demo'}
-                </Button>
-                <Button size="sm" variant="danger" onClick={handleResetDemo} disabled={loadingAction !== null}>
-                  {loadingAction === 'reset' ? 'Resetting...' : 'Reset'}
-                </Button>
-              </div>
-            </div>
-
-            {activeTab === 'overview' && (
-              <div className="space-y-6 animate-fadeIn">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <ProfitGuardGauge currentMargin={currentMargin} marginFloor={marginFloor} />
-                  <Card glow>
-                    <div className="text-gray-400 text-xs font-mono">PENDING APPROVALS</div>
-                    <div className="text-3xl font-bold mt-1 font-mono text-indigo-400">
-                      {approvalItems.filter(i => i.status === 'pending').length}
+              {/* Body Content */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {activeTab === 'overview' && (
+                  <div className="space-y-6">
+                    <ProfitGuardGauge currentMargin={currentMargin} marginFloor={marginFloor} />
+                    <div className="space-y-3">
+                      <h3 className="text-xs font-mono uppercase text-neutral-400 tracking-wider">Active Safeguards</h3>
+                      <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-2">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-white font-medium">Profit Guard Margin Floor</span>
+                          <span className="font-mono text-emerald-400">20.0%</span>
+                        </div>
+                        <p className="text-xs text-neutral-400">
+                          Sentinel automatically rejects any price reductions that bring gross margin below 20%.
+                        </p>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-gray-500 mt-1">Sentinel enforcement active</div>
-                  </Card>
-                </div>
+                  </div>
+                )}
 
-                <div className="space-y-3">
-                  <h3 className="font-mono text-xs text-gray-400 uppercase tracking-widest">Live Agent Topology</h3>
-                  <AgentGraph />
-                </div>
+                {activeTab === 'graph' && (
+                  <div className="h-[450px] rounded-2xl border border-neutral-800 overflow-hidden bg-neutral-900/40">
+                    <AgentGraph />
+                  </div>
+                )}
+
+                {activeTab === 'approvals' && (
+                  <ApprovalQueueComponent 
+                    items={approvalItems}
+                    onDecide={(id, decision) => {
+                      setApprovalItems(prev => prev.map(i => i.proposal_id === id ? { ...i, status: decision === 'approve' ? 'approved' : 'rejected' } : i));
+                    }}
+                  />
+                )}
+
+                {activeTab === 'audit' && (
+                  <ActivityFeed activities={activities} />
+                )}
+
+                {activeTab === 'negotiation' && (
+                  <NegotiationPanel onResolution={() => {}} />
+                )}
               </div>
-            )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
-            {activeTab === 'graph' && (
-              <div className="space-y-4 animate-fadeIn">
-                <h3 className="font-mono text-xs text-gray-400 uppercase tracking-widest">Shared Store State & Agent Graph</h3>
-                <AgentGraph />
-              </div>
-            )}
-
-            {activeTab === 'approvals' && (
-              <div className="space-y-4 animate-fadeIn">
-                <h3 className="font-mono text-xs text-gray-400 uppercase tracking-widest">Approval Queue & Sentinel Guard</h3>
-                <ApprovalQueueComponent items={approvalItems} onDecide={handleDecide} />
-              </div>
-            )}
-
-            {activeTab === 'audit' && (
-              <div className="space-y-4 animate-fadeIn">
-                <h3 className="font-mono text-xs text-gray-400 uppercase tracking-widest">Immutable Event Bus & Audit Log</h3>
-                <ActivityFeed activities={activities} />
-              </div>
-            )}
-
-            {activeTab === 'negotiation' && (
-              <div className="space-y-4 animate-fadeIn">
-                <h3 className="font-mono text-xs text-gray-400 uppercase tracking-widest">Multi-Agent Conflict & Negotiation Panel</h3>
-                <NegotiationPanel onResolution={handleResolution} />
-              </div>
-            )}
-          </div>
-
-          <div className="pt-8 border-t border-white/10 flex justify-between items-center text-xs text-gray-500 font-mono">
-            <span>API: {API_BASE}</span>
-            <span>MOCK MODE: {USE_MOCKS ? 'ON' : 'OFF'}</span>
-          </div>
-        </section>
-      </main>
-    </>
+      {/* Cart Drawer */}
+      <CartDrawer 
+        isOpen={cartOpen} 
+        onClose={() => setCartOpen(false)} 
+        items={cart}
+        onRemove={removeFromCart}
+        onCheckout={() => alert('Proceeding to secure checkout...')}
+      />
+    </div>
   );
 }

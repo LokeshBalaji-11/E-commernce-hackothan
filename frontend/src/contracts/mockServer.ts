@@ -34,7 +34,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           event_id: 'evt_ret_02',
           event_type: 'CATALOG_SYNC',
           source_agent: 'Ops & Pricing',
-          payload: JSON.stringify({ sku: 'SKU-402', stock_restored: 1, reason: 'Verified return quality good' }),
+          payload: JSON.stringify({ sku: 'SKU-JKT-001', stock_restored: 1, reason: 'Verified return quality good' }),
           timestamp: new Date().toISOString()
         }
       }
