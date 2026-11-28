@@ -1,0 +1,20 @@
+# LLM Routing Configuration with Ordered Fallbacks per Task
+agent_reasoning:
+  - groq
+  - gemini
+  - mock
+
+structured_extract:
+  - groq_json
+  - gemini
+  - mock
+
+vision:
+  - gemini
+  - mock
+
+web_search:
+  - gemini_grounded
+  - groq_compound
+  - snapshot
+  - mock

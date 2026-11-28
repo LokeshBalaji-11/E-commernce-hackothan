@@ -12,6 +12,7 @@ from backend.repositories import (
 )
 from seed.seed import seed_database
 from backend.engine import engine, SentinelGuard
+from backend.llm_router import llm_router
 
 app = FastAPI(title="CommerceOS", version="0.1.0")
 
@@ -26,6 +27,11 @@ app.add_middleware(
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": "commerceos-backend", "version": "0.1.0"}
+
+
+@app.get("/llm/status")
+def llm_status():
+    return llm_router.get_status()
 
 
 @app.get("/products")
@@ -92,15 +98,34 @@ def evaluate_price(data: dict):
     sku = data.get("sku", "SKU-TEST")
     cost = float(data.get("cost", 50.0))
     proposed_price = float(data.get("proposed_price", 55.0))
-    evaluation = SentinelGuard.evaluate_price_change(sku, cost, proposed_price)
+    original_price = float(data.get("original_price", 60.0))
+    evaluation = SentinelGuard.evaluate_price_change(sku, cost, proposed_price, original_price)
 
     engine.log_activity(
         agent="Sentinel",
         read=[f"products.{sku}", "policies.yaml"],
         wrote=[f"approval_queue.{sku}"],
         handed_off_to="Human" if evaluation["decision"] == "BLOCK" else "None",
-        reasoning=evaluation["reason"]
+        reasoning=evaluation["reason"],
+        provider="mock",
+        model="mock-model",
+        latency_ms=5
     )
+    return evaluation
+
+
+@app.post("/sentinel/evaluate-refund")
+def evaluate_refund(data: dict):
+    amount = float(data.get("amount", 50.0))
+    evaluation = SentinelGuard.evaluate_refund(amount)
+    return evaluation
+
+
+@app.post("/sentinel/evaluate-fraud")
+def evaluate_fraud(data: dict):
+    rto_risk = float(data.get("rto_risk", 0.1))
+    is_suspicious = bool(data.get("is_suspicious", False))
+    evaluation = SentinelGuard.evaluate_fraud(rto_risk, is_suspicious)
     return evaluation
 
 
@@ -111,8 +136,7 @@ async def sse_stream(request: Request):
 
     async def event_generator():
         try:
-            # Send initial connection event
-            yield f"data: {json.dumps({'status': 'connected', 'timestamp': datetime.utcnow().isoformat()})}\n\n"
+            yield f"data: {json.dumps({'status': 'connected', 'timestamp': '2026-03-05T00:00:00Z'})}\n\n"
             while True:
                 if await request.is_disconnected():
                     break
@@ -120,7 +144,6 @@ async def sse_stream(request: Request):
                     activity = await asyncio.wait_for(q.get(), timeout=15.0)
                     yield f"data: {json.dumps(activity)}\n\n"
                 except asyncio.TimeoutError:
-                    # Send keepalive ping
                     yield f"data: {json.dumps({'ping': True})}\n\n"
         finally:
             if q in engine.subscribers:
