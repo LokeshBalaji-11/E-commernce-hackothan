@@ -43,7 +43,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
   'dead-stock-negotiation': {
     id: 'dead-stock-negotiation',
     title: 'Dead-Stock Negotiation & Profit Guard',
-    description: 'Ops & Pricing proposes a 15% markdown. Merchant Co-Pilot objects with a bundle alternative. Sentinel intercepts and validates against margin floor.',
+    description: 'Ops & Pricing proposes a markdown. Sentinel objects due to Profit Guard margin floor violation. Merchant Co-Pilot proposes a bundle counter. Sentinel validates.',
     events: [
       {
         delay_ms: 500,
@@ -69,14 +69,33 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
         event: {
           event_id: 'evt_neg_02',
           event_type: 'NEGOTIATION_OBJECTION',
-          source_agent: 'Merchant Co-Pilot',
-          payload: JSON.stringify({ thread_id: 'thr_ds_1', objection: 'Margin too low' }),
+          source_agent: 'Sentinel',
+          payload: JSON.stringify({ thread_id: 'thr_ds_1', objection: 'Margin floor violation (12% < 20%)' }),
           timestamp: new Date().toISOString()
         },
         negotiation: {
           thread_id: 'thr_ds_1',
           topic: 'Clearance SKU-8821',
           type: 'OBJECTION',
+          agent: 'Sentinel',
+          params: { sku: 'SKU-8821', current_margin: 0.12, floor: 0.20 },
+          evidence: 'Profit Guard policy rejects price below 20% gross margin floor.',
+          timestamp: new Date().toISOString()
+        }
+      },
+      {
+        delay_ms: 2800,
+        event: {
+          event_id: 'evt_neg_02_b',
+          event_type: 'NEGOTIATION_COUNTER',
+          source_agent: 'Merchant Co-Pilot',
+          payload: JSON.stringify({ thread_id: 'thr_ds_1', counter: 'Bundle with SKU-102 at $79' }),
+          timestamp: new Date().toISOString()
+        },
+        negotiation: {
+          thread_id: 'thr_ds_1',
+          topic: 'Clearance SKU-8821',
+          type: 'COUNTER_PROPOSAL',
           agent: 'Merchant Co-Pilot',
           params: { suggested_bundle: 'SKU-8821 + SKU-102', bundle_price: 79.00 },
           evidence: 'Bundling preserves blended margin above 22%.',
@@ -84,7 +103,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
         }
       },
       {
-        delay_ms: 3200,
+        delay_ms: 4000,
         event: {
           event_id: 'evt_neg_03',
           event_type: 'SENTINEL_VALIDATION',
@@ -105,7 +124,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           proposal_id: 'prop_bundle_88',
           agent: 'Merchant Co-Pilot',
           action_type: 'CREATE_BUNDLE',
-          payload: '{"items": ["SKU-8821", "SKU-102"], "price": 79.0}',
+          payload: '{\"items\": [\"SKU-8821\", \"SKU-102\"], \"price\": 79.0}',
           status: 'pending',
           created_at: new Date().toISOString()
         }
@@ -150,8 +169,8 @@ export class MockEventReplayer {
     seq.events.forEach(step => {
       setTimeout(() => {
         this.listeners.forEach(l => l(step.event));
-        if (onUpdate && (step.negotiation || step.queue_item)) {
-          onUpdate(step.negotiation || step.queue_item);
+        if (onUpdate && step.queue_item) {
+          onUpdate(step.queue_item);
         }
       }, step.delay_ms);
     });
