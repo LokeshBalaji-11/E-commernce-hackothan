@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ShoppingBag, Search, ShieldCheck, Activity, Layers, CheckCircle2, 
   Sparkles, TrendingUp, AlertTriangle, ArrowRight, X, Sliders, RefreshCcw, 
-  ChevronRight, Star
+  ChevronRight, Star, MessageSquare
 } from 'lucide-react';
 import { useStore } from '../../src/store/useStore';
 import { Preloader } from '@/components/Preloader';
@@ -41,6 +41,7 @@ export default function DemoPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [cartOpen, setCartOpen] = useState(false);
+  const [conciergeOpen, setConciergeOpen] = useState(true);
 
   // Agent control plane simulated state
   const [activities, setActivities] = useState<AgentActivity[]>([]);
@@ -100,6 +101,14 @@ export default function DemoPage() {
   });
 
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  const tabs = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'graph', label: 'Agent Graph' },
+    { id: 'approvals', label: 'Approvals' },
+    { id: 'audit', label: 'Audit Log' },
+    { id: 'negotiation', label: 'Negotiation' },
+  ];
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 font-sans selection:bg-indigo-500 selection:text-white relative">
@@ -414,27 +423,31 @@ export default function DemoPage() {
                 </button>
               </div>
 
-              {/* Tabs */}
-              <div className="flex border-b border-neutral-800 bg-neutral-900/30 px-4 overflow-x-auto">
-                {[
-                  { id: 'overview', label: 'Overview' },
-                  { id: 'graph', label: 'Agent Graph' },
-                  { id: 'approvals', label: 'Approvals' },
-                  { id: 'audit', label: 'Audit Log' },
-                  { id: 'negotiation', label: 'Negotiation' },
-                ].map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
-                    className={`px-4 py-3 text-xs font-medium border-b-2 whitespace-nowrap transition-all cursor-pointer ${
-                      activeTab === tab.id
-                        ? 'border-indigo-500 text-white'
-                        : 'border-transparent text-neutral-400 hover:text-neutral-200'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              {/* Scrollable Segmented Tab Bar with Sliding Indicator */}
+              <div className="relative border-b border-neutral-800 bg-neutral-900/30 px-4">
+                <div className="flex overflow-x-auto no-scrollbar relative space-x-2 py-2">
+                  {tabs.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id as any)}
+                        className={`relative px-4 py-2 text-xs font-medium rounded-lg whitespace-nowrap transition-colors cursor-pointer z-10 ${
+                          isActive ? 'text-white' : 'text-neutral-400 hover:text-neutral-200'
+                        }`}
+                      >
+                        {tab.label}
+                        {isActive && (
+                          <motion.div
+                            layoutId="activeTabIndicator"
+                            className="absolute inset-0 bg-indigo-600 rounded-lg -z-10 shadow-sm shadow-indigo-600/30"
+                            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Body Content */}
@@ -484,6 +497,22 @@ export default function DemoPage() {
           </>
         )}
       </AnimatePresence>
+
+      {/* Concierge Chat Widget (Collapses to floating button when control plane is open) */}
+      <div className="fixed bottom-6 right-6 z-40">
+        {controlPlaneOpen ? (
+          <button
+            onClick={() => setControlPlaneOpen(false)}
+            className="flex items-center gap-2 px-4 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white shadow-xl shadow-indigo-600/30 transition-all cursor-pointer font-medium text-xs"
+          >
+            <MessageSquare className="w-4 h-4" /> Concierge Assistant
+          </button>
+        ) : (
+          <div className="w-80 sm:w-96 shadow-2xl rounded-2xl overflow-hidden border border-neutral-800 bg-neutral-950/90 backdrop-blur-md">
+            <ConciergeChat />
+          </div>
+        )}
+      </div>
 
       {/* Cart Drawer */}
       <CartDrawer 

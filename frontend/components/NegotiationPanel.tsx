@@ -29,7 +29,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
       thread_id: 'thr_ds_1',
       topic: 'Clearance SKU-8821 Margin & Dead Stock',
       type: 'OBJECTION',
-      agent: 'Merchant Co-Pilot',
+      agent: 'Sentinel',
       params: { objection: 'Margin floor breach', current_margin: '14.2%' },
       evidence: 'margin 14.2% < floor 20%; max safe discount 8%',
       timestamp: '12:00:02'
@@ -38,10 +38,19 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
       thread_id: 'thr_ds_1',
       topic: 'Clearance SKU-8821 Margin & Dead Stock',
       type: 'COUNTER_PROPOSAL',
-      agent: 'Merchant Co-Pilot',
-      params: { bundle: 'SKU-8821 + SKU-102', bundle_price: 79.00 },
-      evidence: 'Bundling preserves blended margin above 22%.',
+      agent: 'Ops & Pricing',
+      params: { suggested_action: 'Apply safe 8% discount', sku: 'SKU-8821' },
+      evidence: 'Ops & Pricing adjusts discount to respect 8% max safe threshold.',
       timestamp: '12:00:03'
+    },
+    {
+      thread_id: 'thr_ds_1',
+      topic: 'Clearance SKU-8821 Margin & Dead Stock',
+      type: 'COUNTER_PROPOSAL',
+      agent: 'Merchant Co-Pilot',
+      params: { bundle: 'SKU-8821 + SKU-TOP-102', bundle_price: 79.00 },
+      evidence: 'Bundling preserves blended margin above 22%.',
+      timestamp: '12:00:04'
     },
     {
       thread_id: 'thr_ds_1',
@@ -50,7 +59,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
       agent: 'Sentinel',
       params: { final_action: 'bundle_approved', blended_margin: '23.1%' },
       evidence: 'Profit Guard margin floor (20%) satisfied by bundle pricing.',
-      timestamp: '12:00:04'
+      timestamp: '12:00:05'
     }
   ];
 
@@ -66,7 +75,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
         setMessages(prev => [...prev, mockThread[idx]]);
         idx++;
         if (idx === 2) setRound(2);
-        if (idx === 4) {
+        if (idx === 5) {
           setRound(3);
           setStatus('Consensus');
           setResolved(true);
@@ -93,7 +102,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
         setMessages(prev => [...prev, mockThread[idx]]);
         idx++;
         if (idx === 2) setRound(2);
-        if (idx === 4) {
+        if (idx === 5) {
           setRound(3);
           setStatus('Consensus');
           setResolved(true);
@@ -148,38 +157,18 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
             </div>
 
             <div className="p-2 rounded bg-black/40 text-[10px] text-gray-400 font-mono border border-white/5">
-              <strong>Evidence:</strong> {m.evidence}
+              <span className="text-indigo-400">Evidence:</span> {m.evidence}
             </div>
           </div>
         ))}
 
         {typing && (
-          <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-gray-400 italic text-[11px] animate-pulse">
-            Agents negotiating next parameters...
+          <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-2 text-gray-400 animate-pulse">
+            <div className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" />
+            <span>Agents negotiating next step...</span>
           </div>
         )}
       </div>
-
-      {resolved && (
-        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3 animate-slideDown">
-          <div className="flex justify-between items-center">
-            <span className="font-bold text-emerald-300">⚖️ Consensus Reached (Winner: Sentinel)</span>
-            <span className="text-[10px] text-emerald-400">Profit Guard Floor Enforced</span>
-          </div>
-          <p className="text-gray-300 text-xs font-sans">
-            Direct markdown rejected due to 14.2% margin breach. Merchant bundle proposal approved at 23.1% blended margin.
-          </p>
-          <div className="space-y-1 text-[11px]">
-            <div className="flex justify-between">
-              <span>Profit Compliance (20% floor)</span>
-              <span className="text-emerald-400 font-bold">100% (23.1%)</span>
-            </div>
-            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden">
-              <div className="h-full bg-emerald-500 w-full" />
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

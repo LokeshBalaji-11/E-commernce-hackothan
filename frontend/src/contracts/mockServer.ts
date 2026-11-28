@@ -59,7 +59,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           topic: 'Clearance SKU-8821',
           type: 'PROPOSAL',
           agent: 'Ops & Pricing',
-          params: { sku: 'SKU-8821', proposed_price: 42.50, margin: 0.12 },
+          params: { sku: 'SKU-8821', proposed_price: 42.50, margin: 0.142 },
           evidence: 'Inventory aged 95 days. Holding cost is high.',
           timestamp: new Date().toISOString()
         }
@@ -70,7 +70,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           event_id: 'evt_neg_02',
           event_type: 'NEGOTIATION_OBJECTION',
           source_agent: 'Sentinel',
-          payload: JSON.stringify({ thread_id: 'thr_ds_1', objection: 'Margin floor violation (12% < 20%)' }),
+          payload: JSON.stringify({ thread_id: 'thr_ds_1', objection: 'Margin floor violation (14.2% < 20%)' }),
           timestamp: new Date().toISOString()
         },
         negotiation: {
@@ -78,8 +78,8 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           topic: 'Clearance SKU-8821',
           type: 'OBJECTION',
           agent: 'Sentinel',
-          params: { sku: 'SKU-8821', current_margin: 0.12, floor: 0.20 },
-          evidence: 'Profit Guard policy rejects price below 20% gross margin floor.',
+          params: { sku: 'SKU-8821', current_margin: 0.142, floor: 0.20 },
+          evidence: 'margin 14.2% < floor 20%; max safe discount 8%',
           timestamp: new Date().toISOString()
         }
       },
@@ -88,8 +88,27 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
         event: {
           event_id: 'evt_neg_02_b',
           event_type: 'NEGOTIATION_COUNTER',
+          source_agent: 'Ops & Pricing',
+          payload: JSON.stringify({ thread_id: 'thr_ds_1', counter: 'Revise individual markdown or bundle' }),
+          timestamp: new Date().toISOString()
+        },
+        negotiation: {
+          thread_id: 'thr_ds_1',
+          topic: 'Clearance SKU-8821',
+          type: 'COUNTER_PROPOSAL',
+          agent: 'Ops & Pricing',
+          params: { suggested_action: 'Apply safe 8% discount or bundle', sku: 'SKU-8821' },
+          evidence: 'Ops & Pricing adjusts discount to respect 8% max safe threshold.',
+          timestamp: new Date().toISOString()
+        }
+      },
+      {
+        delay_ms: 3600,
+        event: {
+          event_id: 'evt_neg_02_c',
+          event_type: 'NEGOTIATION_COUNTER',
           source_agent: 'Merchant Co-Pilot',
-          payload: JSON.stringify({ thread_id: 'thr_ds_1', counter: 'Bundle with SKU-102 at $79' }),
+          payload: JSON.stringify({ thread_id: 'thr_ds_1', counter: 'Bundle with SKU-TOP-102 at $79' }),
           timestamp: new Date().toISOString()
         },
         negotiation: {
@@ -97,13 +116,13 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           topic: 'Clearance SKU-8821',
           type: 'COUNTER_PROPOSAL',
           agent: 'Merchant Co-Pilot',
-          params: { suggested_bundle: 'SKU-8821 + SKU-102', bundle_price: 79.00 },
+          params: { suggested_bundle: 'SKU-8821 + SKU-TOP-102', bundle_price: 79.00 },
           evidence: 'Bundling preserves blended margin above 22%.',
           timestamp: new Date().toISOString()
         }
       },
       {
-        delay_ms: 4000,
+        delay_ms: 4500,
         event: {
           event_id: 'evt_neg_03',
           event_type: 'SENTINEL_VALIDATION',
@@ -124,7 +143,7 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
           proposal_id: 'prop_bundle_88',
           agent: 'Merchant Co-Pilot',
           action_type: 'CREATE_BUNDLE',
-          payload: '{\"items\": [\"SKU-8821\", \"SKU-102\"], \"price\": 79.0}',
+          payload: '{\"items\": [\"SKU-8821\", \"SKU-TOP-102\"], \"price\": 79.0}',
           status: 'pending',
           created_at: new Date().toISOString()
         }
@@ -150,31 +169,27 @@ export const DEMO_SEQUENCES: Record<string, DemoSequence> = {
   }
 };
 
-export class MockEventReplayer {
-  private listeners: ((event: SystemEvent) => void)[] = [];
-
-  constructor() {}
-
-  public subscribe(listener: (event: SystemEvent) => void) {
-    this.listeners.push(listener);
+export const mockEventReplayer = {
+  subscribers: [] as Array<(evt: SystemEvent) => void>,
+  subscribe(cb: (evt: SystemEvent) => void) {
+    this.subscribers.push(cb);
     return () => {
-      this.listeners = this.listeners.filter(l => l !== listener);
+      this.subscribers = this.subscribers.filter(s => s !== cb);
     };
-  }
-
-  public replaySequence(sequenceId: string, onUpdate?: (item: any) => void) {
-    const seq = DEMO_SEQUENCES[sequenceId];
+  },
+  emit(evt: SystemEvent) {
+    this.subscribers.forEach(cb => cb(evt));
+  },
+  replaySequence(seqId: string, onQueueItem?: (item: ApprovalQueueItem) => void) {
+    const seq = DEMO_SEQUENCES[seqId];
     if (!seq) return;
-
     seq.events.forEach(step => {
       setTimeout(() => {
-        this.listeners.forEach(l => l(step.event));
-        if (onUpdate && step.queue_item) {
-          onUpdate(step.queue_item);
+        this.emit(step.event);
+        if (step.queue_item && onQueueItem) {
+          onQueueItem(step.queue_item);
         }
       }, step.delay_ms);
     });
   }
-}
-
-export const mockEventReplayer = new MockEventReplayer();
+};
