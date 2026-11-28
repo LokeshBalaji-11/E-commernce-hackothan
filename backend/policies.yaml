@@ -1,0 +1,12 @@
+# Sentinel Profit Guard & Safety Policies
+profit_guard:
+  margin_floor: 0.12 # 12.0% minimum margin required for any price change
+  max_discount_pct: 0.35 # 35% max discount
+  max_refund_limit: 250.0 # Max automated refund without human review
+
+fraud_sentinel:
+  high_risk_cod_threshold: 0.80
+  suspicious_review_auto_hide: true
+
+guardrails_enforced: true
+approval_required_for_violations: true

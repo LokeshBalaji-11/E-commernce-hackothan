@@ -1,5 +1,8 @@
 import time
-from fastapi import FastAPI, Depends, Query
+import asyncio
+import json
+from fastapi import FastAPI, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from backend.database import get_db, init_db
@@ -8,6 +11,7 @@ from backend.repositories import (
     EventRepository, AuditRepository, ApprovalRepository
 )
 from seed.seed import seed_database
+from backend.engine import engine, SentinelGuard
 
 app = FastAPI(title="CommerceOS", version="0.1.0")
 
@@ -72,3 +76,54 @@ def age_inventory(days: int = Query(7, ge=1, le=365), db: Session = Depends(get_
         payload=f'{{"added_days": {days}}}'
     )
     return {"status": "success", "inventory_aged_by_days": days, "event_id": event.id}
+
+
+@app.post("/event-bus/publish")
+async def publish_event(data: dict):
+    event_type = data.get("event_type", "search")
+    source_agent = data.get("source_agent", "Storefront")
+    payload = data.get("payload", {})
+    result = await engine.broadcast_event(event_type, source_agent, payload)
+    return {"status": "success", "routed": result}
+
+
+@app.post("/sentinel/evaluate-price")
+def evaluate_price(data: dict):
+    sku = data.get("sku", "SKU-TEST")
+    cost = float(data.get("cost", 50.0))
+    proposed_price = float(data.get("proposed_price", 55.0))
+    evaluation = SentinelGuard.evaluate_price_change(sku, cost, proposed_price)
+
+    engine.log_activity(
+        agent="Sentinel",
+        read=[f"products.{sku}", "policies.yaml"],
+        wrote=[f"approval_queue.{sku}"],
+        handed_off_to="Human" if evaluation["decision"] == "BLOCK" else "None",
+        reasoning=evaluation["reason"]
+    )
+    return evaluation
+
+
+@app.get("/stream")
+async def sse_stream(request: Request):
+    q = asyncio.Queue()
+    engine.subscribers.append(q)
+
+    async def event_generator():
+        try:
+            # Send initial connection event
+            yield f"data: {json.dumps({'status': 'connected', 'timestamp': datetime.utcnow().isoformat()})}\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    activity = await asyncio.wait_for(q.get(), timeout=15.0)
+                    yield f"data: {json.dumps(activity)}\n\n"
+                except asyncio.TimeoutError:
+                    # Send keepalive ping
+                    yield f"data: {json.dumps({'ping': True})}\n\n"
+        finally:
+            if q in engine.subscribers:
+                engine.subscribers.remove(q)
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
