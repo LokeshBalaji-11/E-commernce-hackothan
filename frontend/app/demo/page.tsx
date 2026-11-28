@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Image from 'next/image';
 import { 
   ShoppingBag, Search, ShieldCheck, Activity, Layers, CheckCircle2, 
   Sparkles, TrendingUp, AlertTriangle, ArrowRight, X, Sliders, RefreshCcw, 
@@ -41,7 +42,6 @@ export default function DemoPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [cartOpen, setCartOpen] = useState(false);
-  const [conciergeOpen, setConciergeOpen] = useState(true);
 
   // Agent control plane simulated state
   const [activities, setActivities] = useState<AgentActivity[]>([]);
@@ -305,36 +305,59 @@ export default function DemoPage() {
                 return (
                   <div
                     key={product.sku}
-                    className="group relative rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800/80 hover:border-neutral-700 transition-all duration-300 overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl"
+                    className="group relative rounded-2xl bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800/80 hover:border-neutral-700 transition-all duration-300 overflow-hidden flex flex-col justify-between shadow-md hover:shadow-2xl hover:-translate-y-1"
                   >
                     <div>
-                      {/* Top banner / accent */}
-                      <div className={`h-40 w-full bg-gradient-to-br ${product.accent} p-4 relative flex flex-col justify-between`}>
-                        <div className="flex items-center justify-between">
-                          <span className="px-2 py-1 rounded-md bg-black/40 backdrop-blur-md text-[10px] font-mono text-white tracking-wide">
+                      {/* Top image with hover zoom & stock pill */}
+                      <div className="relative h-48 w-full overflow-hidden bg-neutral-950">
+                        <Image
+                          src={product.image || '/products/SKU-8821.svg'}
+                          alt={product.name}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        
+                        {/* Overlay badges */}
+                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10">
+                          <span className="px-2 py-1 rounded-md bg-black/60 backdrop-blur-md text-[10px] font-mono text-white tracking-wide border border-white/10">
                             {product.sku}
                           </span>
-                          {product.tags[0] && (
-                            <span className="px-2 py-1 rounded-md bg-white/20 backdrop-blur-md text-[10px] font-medium text-white">
+                          {product.stock <= 5 ? (
+                            <span className="px-2 py-1 rounded-md bg-rose-500/90 text-white font-semibold text-[10px] shadow-md animate-pulse">
+                              Only {product.stock} left
+                            </span>
+                          ) : product.tags[0] ? (
+                            <span className="px-2 py-1 rounded-md bg-white/20 backdrop-blur-md text-[10px] font-medium text-white border border-white/10">
                               {product.tags[0]}
                             </span>
-                          )}
+                          ) : null}
                         </div>
 
-                        {/* Rating */}
-                        <div className="flex items-center gap-1 text-white/90 text-xs font-medium">
-                          <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" />
-                          <span>{product.rating}</span>
-                          <span className="text-white/60">({product.reviewCount})</span>
+                        {/* Quick-add button that appears on hover */}
+                        <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-20">
+                          <button
+                            onClick={() => addToCart({ sku: product.sku, name: product.name, price: activePrice })}
+                            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs shadow-xl flex items-center gap-2 transform translate-y-2 group-hover:translate-y-0 transition-all cursor-pointer"
+                          >
+                            <ShoppingBag className="w-4 h-4" /> Quick Add
+                          </button>
                         </div>
                       </div>
 
                       {/* Info */}
                       <div className="p-4 space-y-2">
-                        <div className="text-xs text-indigo-400 font-medium uppercase tracking-wider">
-                          {product.category}
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-indigo-400 font-medium uppercase tracking-wider">
+                            {product.category}
+                          </span>
+                          <div className="flex items-center gap-1 text-yellow-400 text-xs font-medium">
+                            <Star className="w-3.5 h-3.5 fill-yellow-400" />
+                            <span>{product.rating}</span>
+                            <span className="text-neutral-500">({product.reviewCount})</span>
+                          </div>
                         </div>
-                        <h3 className="font-semibold text-neutral-100 text-sm sm:text-base group-hover:text-indigo-300 transition-colors">
+
+                        <h3 className="font-semibold text-neutral-100 text-sm sm:text-base group-hover:text-indigo-300 transition-colors line-clamp-1">
                           {product.name}
                         </h3>
                         <p className="text-xs text-neutral-400 line-clamp-2">
