@@ -5,6 +5,9 @@ from fastapi import FastAPI, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
+from backend.config import load_environment
+load_environment()
+
 from backend.database import get_db, init_db
 from backend.repositories import (
     ProductRepository, OrderRepository, ReturnRepository,
