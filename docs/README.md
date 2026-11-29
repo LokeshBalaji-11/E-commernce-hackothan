@@ -8,7 +8,7 @@ Subject: Submission Update – Team Irregulars (Team No. 40) | Deployment Issue
 
 Subject: Submission Update – Team Irregulars (Team No. 40) | Deployment & Post-Deadline Commit Note
 
-Hi [Organizer Name / Team],
+Hi Sir,
 
 Our project (CommerceOS) is completely functional and tested on localhost, with all code pushed to our GitHub repository. However, we ran into a cloud deployment failure right before the deadline, and troubleshooting the hosting environment took longer than the remaining submission window.
 
