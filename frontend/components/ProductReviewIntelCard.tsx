@@ -79,7 +79,7 @@ export function ProductReviewIntelCard({ sku, onViewApprovals, isFixApproved }: 
           </div>
           <div>
             <h3 className="font-bold text-white text-sm">What Shoppers Say</h3>
-            <p className="text-xs text-neutral-400">Based on {data.total_reviews} verified reviews</p>
+            <p className="text-xs text-neutral-400">Based on {data.total_reviews} synthetic reviews</p>
           </div>
         </div>
         {isFixApproved && (

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { TrendingUp, ShoppingBag, Users, AlertTriangle, Pause, Play } from 'lucide-react';
 
@@ -11,6 +11,10 @@ interface LiveTickerBarProps {
   activeViewers: number;
   isPaused: boolean;
   onTogglePause: () => void;
+}
+
+function formatNum(n: number): string {
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 export function LiveTickerBar({
@@ -29,8 +33,8 @@ export function LiveTickerBar({
             {!isPaused && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
             <span className={`relative inline-flex rounded-full h-2 w-2 ${isPaused ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
           </span>
-          <span className="text-neutral-400 uppercase tracking-wider text-[10px] font-bold">
-            {isPaused ? 'Simulator Paused' : 'Live Store Stream'}
+          <span className="text-neutral-300 uppercase tracking-wider text-[10px] font-bold">
+            {isPaused ? 'SIMULATOR PAUSED' : 'SIMULATED LIVE FEED'}
           </span>
         </div>
 
@@ -42,8 +46,9 @@ export function LiveTickerBar({
             initial={{ scale: 1.2, color: '#818cf8' }}
             animate={{ scale: 1, color: '#ffffff' }}
             className="font-bold"
+            suppressHydrationWarning
           >
-            {ordersToday.toLocaleString()}
+            {formatNum(ordersToday)}
           </motion.span>
         </div>
 
@@ -55,15 +60,16 @@ export function LiveTickerBar({
             initial={{ scale: 1.2, color: '#34d399' }}
             animate={{ scale: 1, color: '#ffffff' }}
             className="font-bold text-emerald-400"
+            suppressHydrationWarning
           >
-            ${revenueToday.toLocaleString()}
+            ${formatNum(revenueToday)}
           </motion.span>
         </div>
 
         <div className="flex items-center gap-1.5 border-l border-neutral-800 pl-4">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
           <span className="text-neutral-400">Low Stock SKUs:</span>
-          <span className="font-bold text-amber-400">{lowStockCount}</span>
+          <span className="font-bold text-amber-400" suppressHydrationWarning>{lowStockCount}</span>
         </div>
 
         <div className="flex items-center gap-1.5 border-l border-neutral-800 pl-4">
@@ -74,6 +80,7 @@ export function LiveTickerBar({
             initial={{ opacity: 0.5 }}
             animate={{ opacity: 1 }}
             className="font-bold text-pink-400"
+            suppressHydrationWarning
           >
             {activeViewers}
           </motion.span>

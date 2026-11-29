@@ -57,7 +57,7 @@ export function ReviewIntelligenceTab({ onViewApprovals }: ReviewIntelligenceTab
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-indigo-400" />
-            <h3 className="font-bold text-white text-sm">Store-wide Review Themes</h3>
+            <h3 className="font-bold text-white text-sm">Store-wide Synthetic Review Themes</h3>
           </div>
           <span className="text-xs font-mono text-neutral-400">Aggregated Analysis</span>
         </div>

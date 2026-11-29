@@ -20,6 +20,7 @@ import { CartDrawer } from '@/components/CartDrawer';
 import { LiveTickerBar } from '@/components/LiveTickerBar';
 import { ReviewIntelligenceTab } from '@/components/ReviewIntelligenceTab';
 import { ProductReviewIntelCard } from '@/components/ProductReviewIntelCard';
+import { ForecastingTab } from '@/components/ForecastingTab';
 import { mockEventReplayer } from '../../src/contracts/mockServer';
 import { AgentActivity, ApprovalQueueItem, SystemEvent } from '../../src/contracts/types';
 
@@ -41,7 +42,13 @@ export default function DemoPage() {
 
   const [loaded, setLoaded] = useState(false);
   const [controlPlaneOpen, setControlPlaneOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'reviews' | 'graph' | 'approvals' | 'audit' | 'negotiation'>('overview');
+  const [panelExpanded, setPanelExpanded] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('commerceos_panel_expanded') === 'true';
+    }
+    return false;
+  });
+  const [activeTab, setActiveTab] = useState<'overview' | 'reviews' | 'forecast' | 'graph' | 'approvals' | 'audit' | 'negotiation'>('overview');
   
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -60,6 +67,22 @@ export default function DemoPage() {
   const [approvalItems, setApprovalItems] = useState<ApprovalQueueItem[]>([]);
   const [currentMargin, setCurrentMargin] = useState(0.24);
   const [marginFloor, setMarginFloor] = useState(0.20);
+  const [forecastStatuses, setForecastStatuses] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetch('http://localhost:8000/forecast/summary')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+          const map: Record<string, string> = {};
+          data.forEach(item => {
+            map[item.sku] = item.status;
+          });
+          setForecastStatuses(map);
+        }
+      })
+      .catch(err => console.error("Failed to load forecast summary in demo", err));
+  }, []);
 
   useEffect(() => {
     setActivities([
@@ -180,6 +203,7 @@ export default function DemoPage() {
   const tabs = [
     { id: 'overview', label: 'Overview' },
     { id: 'reviews', label: 'Reviews' },
+    { id: 'forecast', label: 'Forecast' },
     { id: 'graph', label: 'Agent Graph' },
     { id: 'approvals', label: 'Approvals' },
     { id: 'audit', label: 'Audit Log' },
@@ -285,16 +309,16 @@ export default function DemoPage() {
         {/* Hero Section */}
         <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-neutral-900/80 via-neutral-900/40 to-transparent border border-neutral-800/80 p-8 sm:p-12 lg:p-16 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="max-w-2xl space-y-6 z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium">
-              <Sparkles className="w-3.5 h-3.5" /> Autonomous Multi-Agent Store State
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/35 text-indigo-300 text-xs font-medium tracking-wide shadow-sm">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-400" /> Autonomous Multi-Agent Store State
             </div>
             <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">
               Intelligence meets <br />
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+              <span className="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400 animate-gradient">
                 autonomous retail.
               </span>
             </h1>
-            <p className="text-neutral-400 text-base sm:text-lg leading-relaxed">
+            <p className="text-[#B6B9C6] text-base sm:text-lg leading-relaxed">
               Five specialized AI agents collaborate in real-time to optimize pricing, curate collections, prevent margin violations with Profit Guard, and resolve customer support loops autonomously.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -313,39 +337,63 @@ export default function DemoPage() {
             </div>
           </div>
 
-          {/* Decorative Gradient Shape */}
-          <div className="relative w-full lg:w-96 h-80 flex items-center justify-center">
-            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-600/20 via-purple-600/20 to-pink-600/20 rounded-3xl blur-2xl transform rotate-6 scale-95"></div>
-            <div className="relative w-full h-full rounded-2xl bg-neutral-900/90 border border-neutral-800 p-6 flex flex-col justify-between shadow-2xl backdrop-blur-md">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                  <span className="text-sm font-semibold text-white">Profit Guard Active</span>
+          {/* Fixed Right-Hand Profit Guard Card (Glass Style, Uncut, Readable Numbers & Sparkline) */}
+          <div className="relative w-full lg:w-[420px] shrink-0 z-10">
+            <div className="absolute inset-0 bg-gradient-to-tr from-indigo-600/20 via-purple-600/20 to-pink-600/20 rounded-3xl blur-2xl transform rotate-6 scale-95 pointer-events-none"></div>
+            <div className="relative w-full rounded-2xl bg-neutral-900/95 border border-neutral-800/90 p-6 sm:p-7 flex flex-col justify-between shadow-2xl backdrop-blur-2xl space-y-6">
+              <div className="flex items-center justify-between border-b border-neutral-800/80 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                  </div>
+                  <div>
+                    <span className="text-sm font-bold text-white block">Profit Guard</span>
+                    <span className="text-[11px] text-emerald-400 font-mono">Active Margin Shield</span>
+                  </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Floor: 20%
+                <span className="px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                  Floor: 20.0%
                 </span>
               </div>
-              <div className="space-y-3 py-2">
-                <div className="flex justify-between text-xs text-neutral-400">
-                  <span>Sentinel Intercepts</span>
-                  <span className="text-neutral-200 font-mono">1,428</span>
+
+              <div className="space-y-4">
+                <div className="flex justify-between items-center text-xs text-neutral-300">
+                  <span className="text-[#B6B9C6]">Sentinel Intercepts</span>
+                  <span className="text-white font-mono font-bold text-sm">1,428</span>
                 </div>
-                <div className="flex justify-between text-xs text-neutral-400">
-                  <span>Margin Violations Blocked</span>
-                  <span className="text-emerald-400 font-mono">42</span>
+                <div className="flex justify-between items-center text-xs text-neutral-300">
+                  <span className="text-[#B6B9C6]">Protected Margin</span>
+                  <span className="text-emerald-400 font-mono font-bold text-sm">24.2% avg</span>
                 </div>
-                <div className="flex justify-between text-xs text-neutral-400">
-                  <span>Active Agentic Nodes</span>
-                  <span className="text-indigo-400 font-mono">5 / 5 Live</span>
+                <div className="flex justify-between items-center text-xs text-neutral-300">
+                  <span className="text-[#B6B9C6]">Active Agents</span>
+                  <span className="text-indigo-400 font-mono font-bold text-sm">5 / 5 Live</span>
+                </div>
+
+                {/* Tiny Sparkline Preview */}
+                <div className="pt-1">
+                  <div className="flex justify-between items-center text-[10px] text-neutral-400 mb-1 font-mono">
+                    <span>Margin Trend (24h)</span>
+                    <span className="text-emerald-400">+1.8%</span>
+                  </div>
+                  <div className="h-8 w-full bg-neutral-950/90 rounded-lg border border-neutral-800/80 px-2 flex items-end gap-1 overflow-hidden">
+                    {[40, 55, 48, 62, 75, 68, 85, 78, 92, 88, 95, 90].map((h, i) => (
+                      <div 
+                        key={i} 
+                        style={{ height: `${h}%` }} 
+                        className="flex-1 bg-gradient-to-t from-emerald-500/40 to-emerald-400 rounded-t-[2px]"
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="bg-neutral-950 rounded-xl p-3 border border-neutral-800/80 flex items-center justify-between">
+
+              <div className="bg-neutral-950/95 rounded-xl p-3.5 border border-neutral-800/80 flex items-center justify-between shadow-inner">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                  <span className="text-xs font-mono text-neutral-300">SKU-8821 Margin Safe</span>
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                  <span className="text-xs font-mono text-neutral-200">SKU-8821 Margin Safe</span>
                 </div>
-                <span className="text-xs text-indigo-400 font-medium">Verified</span>
+                <span className="text-xs font-mono text-indigo-400 font-semibold px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20">Verified</span>
               </div>
             </div>
           </div>
@@ -398,7 +446,7 @@ export default function DemoPage() {
                     initial={{ opacity: 0, y: 15 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3 }}
-                    className="group relative bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 hover:border-neutral-700 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg hover:shadow-2xl transition-all"
+                    className="group relative bg-neutral-900/60 hover:bg-neutral-900 border border-neutral-800 hover:border-indigo-500/40 rounded-2xl overflow-hidden flex flex-col justify-between shadow-lg hover:shadow-2xl hover:shadow-indigo-500/10 transition-all transform hover:-translate-y-1.5 hover:rotate-[0.5deg]"
                   >
                     <div>
                       {/* Image Container with Hover Zoom & Badges */}
@@ -412,8 +460,13 @@ export default function DemoPage() {
 
                         {/* Top Badges */}
                         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                          {isLowStock && (
+                          {(forecastStatuses[product.sku] === 'stockout_risk' || forecastStatuses[product.sku] === 'reorder_soon') && (
                             <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/90 text-neutral-950 backdrop-blur-md shadow-lg animate-pulse">
+                              ⚡ Selling fast
+                            </span>
+                          )}
+                          {isLowStock && (
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/90 text-neutral-950 backdrop-blur-md shadow-lg">
                               Only {product.stock} left
                             </span>
                           )}
@@ -517,13 +570,13 @@ export default function DemoPage() {
               className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50"
             />
 
-            {/* Slide-Over Panel (520px, Dark Glass) */}
+            {/* Slide-Over Panel (520px or 900px, Dark Glass) */}
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed top-0 right-0 bottom-0 w-full sm:w-[520px] bg-neutral-950/95 backdrop-blur-xl border-l border-neutral-800 z-50 flex flex-col shadow-2xl overflow-hidden"
+              className={`fixed top-0 right-0 bottom-0 w-full ${panelExpanded ? 'sm:w-[900px]' : 'sm:w-[520px]'} bg-neutral-950/95 backdrop-blur-xl border-l border-neutral-800 z-50 flex flex-col shadow-2xl overflow-hidden transition-all duration-300`}
             >
               {/* Header */}
               <div className="p-6 border-b border-neutral-800 flex items-center justify-between bg-neutral-900/50">
@@ -536,12 +589,24 @@ export default function DemoPage() {
                     <p className="text-xs text-neutral-400">Multi-Agent State & Profit Guard Engine</p>
                   </div>
                 </div>
-                <button
-                  onClick={() => setControlPlaneOpen(false)}
-                  className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-400 hover:text-white transition-all cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const next = !panelExpanded;
+                      setPanelExpanded(next);
+                      sessionStorage.setItem('commerceos_panel_expanded', String(next));
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-indigo-500/50 text-neutral-300 hover:text-white transition-all text-xs font-mono flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    {panelExpanded ? 'Collapse (520px)' : 'Expand (900px)'}
+                  </button>
+                  <button
+                    onClick={() => setControlPlaneOpen(false)}
+                    className="p-2 rounded-xl bg-neutral-900 border border-neutral-800 hover:border-neutral-700 text-neutral-400 hover:text-white transition-all cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Scrollable Segmented Tab Bar with Sliding Indicator */}
@@ -598,6 +663,10 @@ export default function DemoPage() {
 
                 {activeTab === 'reviews' && (
                   <ReviewIntelligenceTab onViewApprovals={() => setActiveTab('approvals')} />
+                )}
+
+                {activeTab === 'forecast' && (
+                  <ForecastingTab onViewApprovals={() => setActiveTab('approvals')} />
                 )}
 
                 {activeTab === 'graph' && (

@@ -32,7 +32,20 @@ body {
   overflow-x: hidden;
 }
 
-/* Film grain effect */
+@keyframes gradientMesh {
+  0% { transform: translate(0px, 0px) scale(1); }
+  33% { transform: translate(30px, -50px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.95); }
+  100% { transform: translate(0px, 0px) scale(1); }
+}
+
+.animate-mesh-1 {
+  animation: gradientMesh 12s ease-in-out infinite;
+}
+
+.animate-mesh-2 {
+  animation: gradientMesh 15s ease-in-out infinite reverse;
+}
 .film-grain {
   position: fixed;
   top: 0;
@@ -57,4 +70,29 @@ body {
   background: rgba(17, 17, 17, 0.02);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(17, 17, 17, 0.08);
+}
+
+/* Hide native scrollbars completely while preserving smooth touch/trackpad scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Thin custom scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
 }
