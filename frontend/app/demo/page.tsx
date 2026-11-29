@@ -21,6 +21,9 @@ import { LiveTickerBar } from '@/components/LiveTickerBar';
 import { ReviewIntelligenceTab } from '@/components/ReviewIntelligenceTab';
 import { ProductReviewIntelCard } from '@/components/ProductReviewIntelCard';
 import { ForecastingTab } from '@/components/ForecastingTab';
+import { AgentRoster } from '@/components/AgentRoster';
+import { AiInActionPanel } from '@/components/AiInActionPanel';
+import { TopBarAiBadge } from '@/components/TopBarAiBadge';
 import { mockEventReplayer } from '../../src/contracts/mockServer';
 import { AgentActivity, ApprovalQueueItem, SystemEvent } from '../../src/contracts/types';
 
@@ -40,7 +43,6 @@ export default function DemoPage() {
     decrementStock
   } = useStore();
 
-  const [loaded, setLoaded] = useState(false);
   const [controlPlaneOpen, setControlPlaneOpen] = useState(false);
   const [panelExpanded, setPanelExpanded] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -135,7 +137,7 @@ export default function DemoPage() {
 
   // Live store simulator interval (4-6 seconds)
   useEffect(() => {
-    if (!loaded || isPaused) return;
+    if (isPaused) return;
 
     const interval = setInterval(() => {
       const inStockProducts = products.filter(p => p.stock > 0);
@@ -176,16 +178,16 @@ export default function DemoPage() {
     }, Math.floor(Math.random() * 2000) + 4000);
 
     return () => clearInterval(interval);
-  }, [loaded, isPaused, products, orderCounter, decrementStock]);
+  }, [isPaused, products, orderCounter, decrementStock]);
 
   // Active viewers drift effect
   useEffect(() => {
-    if (!loaded || isPaused) return;
+    if (isPaused) return;
     const viewerInterval = setInterval(() => {
       setActiveViewers(prev => Math.max(280, prev + (Math.floor(Math.random() * 7) - 3)));
     }, 3000);
     return () => clearInterval(viewerInterval);
-  }, [loaded, isPaused]);
+  }, [isPaused]);
 
   const categories = ['All', 'Outerwear', 'Knitwear', 'Denim', 'Accessories', 'Footwear'];
 
@@ -212,7 +214,6 @@ export default function DemoPage() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 font-sans selection:bg-indigo-500 selection:text-white relative">
-      {!loaded && <Preloader onComplete={() => setLoaded(true)} />}
 
       {/* Sticky Glass Top Nav */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-neutral-950/80 border-b border-neutral-800/80">
@@ -247,6 +248,7 @@ export default function DemoPage() {
 
           {/* Right Actions */}
           <div className="flex items-center gap-3">
+            <TopBarAiBadge />
             
             {/* Agent Control Plane Pill */}
             <button
@@ -319,7 +321,17 @@ export default function DemoPage() {
               </span>
             </h1>
             <p className="text-[#B6B9C6] text-base sm:text-lg leading-relaxed">
-              Five specialized AI agents collaborate in real-time to optimize pricing, curate collections, prevent margin violations with Profit Guard, and resolve customer support loops autonomously.
+              <a 
+                href="#agent-roster" 
+                onClick={(e) => { 
+                  e.preventDefault(); 
+                  setControlPlaneOpen(true); 
+                  setActiveTab('overview'); 
+                }} 
+                className="text-indigo-400 hover:text-indigo-300 underline font-medium cursor-pointer transition-colors"
+              >
+                Five specialized AI agents
+              </a> collaborate in real-time to optimize pricing, curate collections, prevent margin violations with Profit Guard, and resolve customer support loops autonomously.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
@@ -641,23 +653,13 @@ export default function DemoPage() {
                 {activeTab === 'overview' && (
                   <div className="space-y-6">
                     <ProfitGuardGauge currentMargin={currentMargin} marginFloor={marginFloor} />
+                    <AgentRoster expanded={panelExpanded} />
+                    <AiInActionPanel />
                     <ProductReviewIntelCard 
                       sku="SKU-JKT-001" 
                       onViewApprovals={() => setActiveTab('approvals')}
                       isFixApproved={approvalItems.some(i => i.proposal_id === 'prop_sizing_sku-jkt-001' && i.status === 'approved')}
                     />
-                    <div className="space-y-3">
-                      <h3 className="text-xs font-mono uppercase text-neutral-400 tracking-wider">Active Safeguards</h3>
-                      <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-2">
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-white font-medium">Profit Guard Margin Floor</span>
-                          <span className="font-mono text-emerald-400">20.0%</span>
-                        </div>
-                        <p className="text-xs text-neutral-400">
-                          Sentinel automatically rejects any price reductions that bring gross margin below 20%.
-                        </p>
-                      </div>
-                    </div>
                   </div>
                 )}
 
@@ -721,6 +723,26 @@ export default function DemoPage() {
         onRemove={removeFromCart}
         onCheckout={() => alert('Proceeding to secure checkout...')}
       />
+
+      {/* Footer with Replay Intro Link */}
+      <footer className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 border-t border-neutral-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-neutral-500">
+        <div>© 2026 CommerceOS · Irregulars Hackathon</div>
+        <div>
+          <a
+            href="/demo?preloader=1"
+            onClick={(e) => {
+              e.preventDefault();
+              try {
+                sessionStorage.removeItem('cos_intro_seen');
+              } catch(err) {}
+              window.location.href = '/demo?preloader=1';
+            }}
+            className="text-indigo-400 hover:text-indigo-300 underline cursor-pointer"
+          >
+            Replay intro
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }

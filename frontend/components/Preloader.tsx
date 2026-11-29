@@ -3,138 +3,168 @@
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 
-export function Preloader({ onComplete }: { onComplete: () => void }) {
+type PreloaderState = 'idle' | 'playing' | 'done';
+let globalPreloaderState: PreloaderState = 'idle';
+
+export function Preloader() {
   const containerRef = useRef<HTMLDivElement>(null);
   const lineGrowRef = useRef<HTMLDivElement>(null);
   const logLinesRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLSpanElement>(null);
-  const wordmarkRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const wordmarkRef = useRef<HTMLSpanElement>(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted) return;
-
-    // 1. Check ?nopreloader=1 query param
+  const [shouldRender, setShouldRender] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('nopreloader') === '1') {
-      onComplete();
+    const force = params.get('preloader') === '1';
+    if (force) {
+      globalPreloaderState = 'idle';
+      try { sessionStorage.removeItem('cos_intro_seen'); } catch(e) {}
+      return true;
+    }
+    const seen = sessionStorage.getItem('cos_intro_seen');
+    if (seen || globalPreloaderState === 'done') {
+      globalPreloaderState = 'done';
+      return false;
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const force = params.get('preloader') === '1';
+    if (force) {
+      globalPreloaderState = 'idle';
+      try { sessionStorage.removeItem('cos_intro_seen'); } catch(e) {}
+    }
+
+    if (globalPreloaderState === 'done') {
+      setShouldRender(false);
       return;
     }
 
-    // 2. Check sessionStorage
-    const hasPlayed = sessionStorage.getItem('commerceos_preloader_played');
-    if (hasPlayed) {
-      onComplete();
+    const seen = sessionStorage.getItem('cos_intro_seen');
+    if (seen && !force) {
+      globalPreloaderState = 'done';
+      setShouldRender(false);
       return;
     }
 
-    // 3. Check prefers-reduced-motion
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
-      sessionStorage.setItem('commerceos_preloader_played', 'true');
-      onComplete();
+    if (globalPreloaderState === 'playing') {
       return;
     }
 
-    // Lock body scroll
+    globalPreloaderState = 'playing';
     document.body.style.overflow = 'hidden';
 
-    let completed = false;
+    let finished = false;
     const finish = () => {
-      if (completed) return;
-      completed = true;
-      sessionStorage.setItem('commerceos_preloader_played', 'true');
+      if (finished) return;
+      finished = true;
+      globalPreloaderState = 'done';
+
+      try {
+        sessionStorage.setItem('cos_intro_seen', 'true');
+        document.documentElement.setAttribute('data-preloader', 'off');
+      } catch (e) {}
+
       document.body.style.overflow = '';
-      setVisible(false);
-      onComplete();
+      setShouldRender(false);
     };
 
-    // HARD failsafe: 3.5s absolute maximum
+    // Hard failsafe at 3.5s
     const failsafeTimer = setTimeout(() => {
       finish();
     }, 3500);
 
-    // GSAP Timeline matching precise sequence
-    const tl = gsap.timeline({
-      onComplete: () => {
-        clearTimeout(failsafeTimer);
-        finish();
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let tl: gsap.core.Timeline | null = null;
+
+    if (prefersReduced) {
+      if (containerRef.current) {
+        gsap.to(containerRef.current, {
+          opacity: 0,
+          duration: 0.5,
+          onComplete: finish
+        });
+      } else {
+        setTimeout(finish, 500);
       }
-    });
-
-    // 0.0 - 0.4s: black screen with film grain; thin horizontal line grows from center
-    tl.fromTo(
-      lineGrowRef.current,
-      { width: '0%', opacity: 1 },
-      { width: '100%', duration: 0.4, ease: 'power2.out' }
-    );
-
-    // 0.4 - 1.6s: mono boot log lines type in with green check marks; tabular counter 000 -> 100
-    const counterObj = { val: 0 };
-    tl.to(
-      counterObj,
-      {
-        val: 100,
-        duration: 1.2,
-        ease: 'power1.out',
-        onUpdate: () => {
-          if (counterRef.current) {
-            counterRef.current.innerText = Math.floor(counterObj.val).toString().padStart(3, '0');
-          }
+    } else {
+      tl = gsap.timeline({
+        onComplete: () => {
+          clearTimeout(failsafeTimer);
+          finish();
         }
-      },
-      '0.4'
-    );
+      });
 
-    // Fade in log lines
-    tl.to(
-      logLinesRef.current,
-      { opacity: 1, duration: 0.2 },
-      '0.4'
-    );
+      if (lineGrowRef.current) {
+        tl.fromTo(
+          lineGrowRef.current,
+          { width: '0%', opacity: 1 },
+          { width: '100%', duration: 0.4, ease: 'power2.out' }
+        );
+      }
 
-    // 1.0 - 2.2s: five agent orbs in ring, glow, connect to center node with SVG lines
-    tl.fromTo(
-      '.agent-orb',
-      { scale: 0, opacity: 0 },
-      { scale: 1, opacity: 1, stagger: 0.1, duration: 0.5, ease: 'back.out(1.7)' },
-      '1.0'
-    );
+      const counterObj = { val: 0 };
+      tl.to(
+        counterObj,
+        {
+          val: 100,
+          duration: 1.2,
+          ease: 'power1.out',
+          onUpdate: () => {
+            if (counterRef.current) {
+              counterRef.current.innerText = Math.floor(counterObj.val).toString().padStart(3, '0');
+            }
+          }
+        },
+        '0.4'
+      );
 
-    tl.fromTo(
-      '.agent-line',
-      { strokeDashoffset: 100 },
-      { strokeDashoffset: 0, duration: 0.6, stagger: 0.1, ease: 'power2.out' },
-      '1.1'
-    );
+      if (logLinesRef.current) {
+        tl.to(logLinesRef.current, { opacity: 1, duration: 0.2 }, '0.4');
+      }
 
-    tl.fromTo(
-      wordmarkRef.current,
-      { opacity: 0, y: 15 },
-      { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' },
-      '1.2'
-    );
+      tl.fromTo(
+        '.agent-orb',
+        { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, stagger: 0.1, duration: 0.5, ease: 'back.out(1.7)' },
+        '1.0'
+      );
 
-    // 2.2 - 3.0s: expanding circular clip-path (iris) reveal
-    tl.to(
-      containerRef.current,
-      {
-        clipPath: 'circle(150% at 50% 50%)',
-        duration: 0.8,
-        ease: 'power4.inOut'
-      },
-      '2.2'
-    );
+      tl.fromTo(
+        '.agent-line',
+        { strokeDashoffset: 100 },
+        { strokeDashoffset: 0, duration: 0.6, stagger: 0.1, ease: 'power2.out' },
+        '1.1'
+      );
 
-    // Skip handlers
-    const handleSkip = (e: MouseEvent | KeyboardEvent) => {
+      if (wordmarkRef.current) {
+        tl.fromTo(
+          wordmarkRef.current,
+          { opacity: 0, y: 15 },
+          { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' },
+          '1.2'
+        );
+      }
+
+      if (containerRef.current) {
+        tl.to(
+          containerRef.current,
+          {
+            clipPath: 'circle(150% at 50% 50%)',
+            duration: 0.8,
+            ease: 'power4.inOut'
+          },
+          '2.2'
+        );
+      }
+    }
+
+    const handleSkip = (e: KeyboardEvent | MouseEvent) => {
       if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
-      tl.kill();
+      if (tl) tl.kill();
       clearTimeout(failsafeTimer);
       if (containerRef.current) {
         gsap.to(containerRef.current, {
@@ -148,40 +178,39 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
     };
 
     window.addEventListener('keydown', handleSkip);
-    const currentContainer = containerRef.current;
-    if (currentContainer) {
-      currentContainer.addEventListener('click', handleSkip);
+    const el = containerRef.current;
+    if (el) {
+      el.addEventListener('click', handleSkip);
     }
 
     return () => {
       clearTimeout(failsafeTimer);
       window.removeEventListener('keydown', handleSkip);
-      if (currentContainer) {
-        currentContainer.removeEventListener('click', handleSkip);
+      if (el) {
+        el.removeEventListener('click', handleSkip);
       }
       document.body.style.overflow = '';
-      tl.kill();
+      if (tl) tl.kill();
     };
-  }, [mounted, onComplete]);
+  }, []);
 
-  if (!mounted || !visible) return null;
+  if (!shouldRender) return null;
 
   return (
     <div
+      id="preloader-overlay"
       ref={containerRef}
       className="fixed inset-0 z-50 bg-[#07080C] text-white flex flex-col items-center justify-center cursor-pointer select-none overflow-hidden"
       style={{ clipPath: 'circle(0% at 50% 50%)' }}
     >
       <div className="film-grain"></div>
 
-      {/* 0.0 - 0.4s Thin center line growing */}
       <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center pointer-events-none">
         <div ref={lineGrowRef} className="h-[1px] bg-indigo-500/85 shadow-[0_0_12px_rgba(99,102,241,0.8)]"></div>
       </div>
 
       <div className="relative z-10 flex flex-col items-center justify-center space-y-10 max-w-2xl px-6 w-full">
         
-        {/* Boot Log Lines */}
         <div ref={logLinesRef} className="opacity-0 font-mono text-xs text-neutral-400 space-y-1.5 w-full max-w-md bg-neutral-950/80 p-4 rounded-xl border border-neutral-800/80 shadow-2xl backdrop-blur-md">
           <div className="flex items-center gap-2 text-emerald-400">
             <span>✓</span> <span>{"> mounting shared state"}</span>
@@ -194,7 +223,6 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
           </div>
         </div>
 
-        {/* Wordmark with Gradient Sheen */}
         <div ref={wordmarkRef} className="opacity-0 text-center space-y-2">
           <h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight font-display bg-clip-text text-transparent bg-gradient-to-r from-white via-neutral-200 to-indigo-400">
             CommerceOS
@@ -204,14 +232,11 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
           </p>
         </div>
 
-        {/* Agent Orbs & Central Ring */}
         <div className="relative w-64 h-64 flex items-center justify-center">
-          {/* Central Core Node */}
           <div className="absolute w-6 h-6 rounded-full bg-indigo-500/20 border border-indigo-400 flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.5)]">
             <div className="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></div>
           </div>
 
-          {/* SVG Connecting Lines */}
           <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 256 256">
             {[
               { angle: 0 },
@@ -239,7 +264,6 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
             })}
           </svg>
 
-          {/* 5 Agent Orbs */}
           {[
             { name: 'Concierge', color: '#5EEAD4', angle: 0 },
             { name: 'Merchant', color: '#F5B94A', angle: 72 },
@@ -270,7 +294,6 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
           })}
         </div>
 
-        {/* Bottom Left Counter */}
         <div className="absolute bottom-8 left-8 font-mono text-4xl sm:text-5xl font-bold tracking-widest text-neutral-300">
           <span ref={counterRef}>000</span>%
         </div>

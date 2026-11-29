@@ -11,3 +11,36 @@ dist/
 venv/
 commerceos.db
 graphify-out/
+# secrets
+.env
+.env.*
+!.env.example
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# databases
+*.db
+*.sqlite
+*.sqlite3
+# node / next
+node_modules/
+.next/
+out/
+# test output
+test-results/
+playwright-report/
+# videos
+*.mp4
+*.mov
+*.mkv
+# editor and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.claude/settings.local.json
+.playwright-mcp/
+.playwright-mcp/

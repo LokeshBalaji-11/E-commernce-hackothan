@@ -12,6 +12,11 @@ class ProductModel(Base):
     category = Column(String, nullable=False)
     cost = Column(Float, nullable=False)
     price = Column(Float, nullable=False)
+    previous_price = Column(Float, nullable=True)
+    bundle = Column(String, nullable=True)
+    sizing_flag = Column(String, nullable=True)
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     margin = Column(Float, nullable=False) # (price - cost) / price
     stock = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -150,6 +155,8 @@ class NegotiationThreadModel(Base):
     __tablename__ = "negotiation_threads"
     id = Column(Integer, primary_key=True, index=True)
     thread_id = Column(String, unique=True, index=True)
+    sku = Column(String, nullable=True, index=True)
+    outcome = Column(String, nullable=True) # awaiting_approval, approved, escalated
     topic = Column(String, nullable=False)
     status = Column(String, default="active") # active, resolved, blocked
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -162,6 +169,9 @@ class NegotiationMessageModel(Base):
     thread_id = Column(Integer, ForeignKey("negotiation_threads.id"))
     agent = Column(String, nullable=False)
     message = Column(Text, nullable=False)
+    provider = Column(String, default="mock")
+    model = Column(String, default="mock-model")
+    latency_ms = Column(Integer, default=15)
     timestamp = Column(DateTime, default=datetime.utcnow)
 
     thread = relationship("NegotiationThreadModel", back_populates="messages")

@@ -48,7 +48,7 @@ export function ReviewIntelligenceTab({ onViewApprovals }: ReviewIntelligenceTab
 
   if (!data) return null;
 
-  const maxThemeCount = Math.max(...data.themes.map(t => t.count));
+  const totalMentions = data.themes.reduce((sum, t) => sum + t.count, 0);
 
   return (
     <div className="space-y-6">
@@ -57,28 +57,37 @@ export function ReviewIntelligenceTab({ onViewApprovals }: ReviewIntelligenceTab
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-indigo-400" />
-            <h3 className="font-bold text-white text-sm">Store-wide Synthetic Review Themes</h3>
+            <div>
+              <h3 className="font-bold text-white text-sm">Store-wide Synthetic Review Themes</h3>
+              <p className="text-[11px] text-neutral-400">Denominator: {totalMentions} total synthetic review theme mentions</p>
+            </div>
           </div>
           <span className="text-xs font-mono text-neutral-400">Aggregated Analysis</span>
         </div>
 
         <div className="space-y-3">
-          {data.themes.map((t, idx) => (
-            <div key={idx} className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <span className="text-neutral-200 font-medium">{t.theme}</span>
-                <span className="font-mono text-indigo-400 font-bold">{t.count} mentions</span>
+          {data.themes.map((t, idx) => {
+            const sharePct = Math.round((t.count / totalMentions) * 100);
+            return (
+              <div key={idx} className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-neutral-200 font-medium">{t.theme}</span>
+                  <div className="flex items-center gap-2 font-mono">
+                    <span className="text-neutral-400">{sharePct}% share</span>
+                    <span className="text-indigo-400 font-bold">{t.count} mentions</span>
+                  </div>
+                </div>
+                <div className="h-2.5 w-full bg-neutral-950 rounded-full overflow-hidden border border-neutral-800">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${sharePct}%` }}
+                    transition={{ duration: 0.8, delay: idx * 0.1 }}
+                    className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full"
+                  />
+                </div>
               </div>
-              <div className="h-2.5 w-full bg-neutral-950 rounded-full overflow-hidden border border-neutral-800">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(t.count / maxThemeCount) * 100}%` }}
-                  transition={{ duration: 0.8, delay: idx * 0.1 }}
-                  className="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full"
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -105,7 +114,7 @@ export function ReviewIntelligenceTab({ onViewApprovals }: ReviewIntelligenceTab
                   </span>
                 </div>
                 <p className="text-xs text-neutral-400">
-                  {spike.count} recent complaints detected (+{spike.trend_pct}% surge)
+                  {spike.count} recent synthetic complaints detected (+{spike.trend_pct}% surge)
                 </p>
               </div>
               <button
