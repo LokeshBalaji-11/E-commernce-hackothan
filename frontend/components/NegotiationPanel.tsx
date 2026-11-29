@@ -35,9 +35,11 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
       const res = await fetch('http://localhost:8000/negotiations');
       if (!res.ok) throw new Error('Failed to fetch negotiations');
       const data = await res.json();
-      setThreads(data);
-      if (data.length > 0 && !selectedThreadId) {
-        setSelectedThreadId(data[0].thread_id);
+      if (Array.isArray(data)) {
+        setThreads(data);
+        if (data.length > 0 && !selectedThreadId) {
+          setSelectedThreadId(data[0].thread_id);
+        }
       }
     } catch (err) {
       console.error('Failed to load negotiations', err);
@@ -80,7 +82,9 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
       }
       const data = await res.json();
       await fetchThreads();
-      setSelectedThreadId(data.thread_id);
+      if (data.thread_id) {
+        setSelectedThreadId(data.thread_id);
+      }
     } catch (err: any) {
       alert(err.message || 'Error running conflict demo');
     } finally {
@@ -122,7 +126,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
                   <span className={`px-2 py-0.5 rounded text-[9px] uppercase ${badgeColor}`}>{t.outcome}</span>
                 </div>
                 <p className="text-gray-400 text-[10px] truncate">{t.topic}</p>
-                <div className="text-[9px] text-gray-500">{new Date(t.created_at).toLocaleTimeString()}</div>
+                <div className="text-[9px] text-gray-500">{t.created_at ? new Date(t.created_at).toLocaleTimeString() : ''}</div>
               </div>
             );
           })}
@@ -134,7 +138,7 @@ export function NegotiationPanel({ onResolution }: NegotiationPanelProps) {
             {threadDetail ? `Thread: ${threadDetail.thread_id} (${threadDetail.sku})` : 'Select a negotiation thread'}
           </div>
 
-          {threadDetail && threadDetail.messages.map((m) => (
+          {threadDetail && threadDetail.messages && threadDetail.messages.map((m) => (
             <div key={`${threadDetail.thread_id}-${m.id}`} className="p-3 rounded-xl bg-white/5 border border-white/10 space-y-2 animate-fadeIn">
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-2">

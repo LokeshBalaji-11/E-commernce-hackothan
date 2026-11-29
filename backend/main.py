@@ -944,3 +944,137 @@ def get_cart_insights(req: CartInsightsRequest, db: Session = Depends(get_db)):
             "note": f"Margin {margin_pct*100:.1f}% vs floor {margin_floor*100:.1f}%. Sentinel verdict: {sentinel_verdict}."
         }
     }
+
+
+class CartItemInput(BaseModel):
+    sku: str
+    size: Optional[str] = "M"
+    qty: int = 1
+
+class CartInsightsRequest(BaseModel):
+    items: List[CartItemInput]
+
+@app.post("/cart/insights")
+def get_cart_insights(req: CartInsightsRequest, db: Session = Depends(get_db)):
+    policies = load_policies()
+    margin_floor = policies["profit_guard"]["margin_floor"]
+
+    lines = []
+    total_revenue = 0.0
+    total_cost = 0.0
+    total_savings = 0.0
+
+    all_products = {p.sku: p for p in ProductRepository.get_all(db)}
+
+    for item_in in req.items:
+        sku = item_in.sku
+        qty = item_in.qty
+        prod = all_products.get(sku)
+        if not prod:
+            continue
+
+        price = prod.price
+        cost = prod.cost
+        compare_at = prod.previous_price if prod.previous_price and prod.previous_price > price else price * 1.25
+        savings_per_item = max(0.0, compare_at - price)
+        total_savings += savings_per_item * qty
+
+        line_rev = price * qty
+        line_cost = cost * qty
+        total_revenue += line_rev
+        total_cost += line_cost
+
+        reviews = prod.reviews
+        total_reviews = len(reviews)
+        fit_complaints = 0
+        for r in reviews:
+            if "size" in r.comment.lower() or "fit" in r.comment.lower() or "small" in r.comment.lower() or "large" in r.comment.lower():
+                fit_complaints += 1
+        
+        fit_share = (fit_complaints / total_reviews) if total_reviews > 0 else 0.0
+        return_risk = "high" if fit_share > 0.3 else ("medium" if fit_share > 0.1 else "low")
+        fit_advice = "Runs small, size up" if fit_share > 0.15 else None
+
+        inv = prod.inventory
+        age_days = inv.age_days if inv else 0
+        stock = prod.stock
+        stock_note = f"Only {stock} left, selling fast" if stock <= 5 else (f"{stock} units available, aging {age_days} days" if age_days > 45 else None)
+
+        deal_score = int(min(100, max(20, (savings_per_item / compare_at) * 100 + 32)))
+        verdict = "great_deal" if deal_score >= 75 else ("fair" if deal_score >= 50 else "pricey")
+
+        reasons = [
+            {"label": "Benchmark price", "detail": f"Compared to benchmark (simulated) ${compare_at:.2f}", "source": "price"},
+            {"label": "Rating & reviews", "detail": f"{total_reviews} reviews analyzed", "source": "reviews"}
+        ]
+        if fit_advice:
+            reasons.append({"label": "Fit warning", "detail": fit_advice, "source": "rating"})
+
+        best_bundle = None
+        for bp_sku, bp in all_products.items():
+            if bp_sku != sku and bp.category == prod.category:
+                best_bundle = {"sku": bp.sku, "name": bp.name, "extra_savings": round(bp.price * 0.15, 2)}
+                break
+
+        lines.append({
+            "sku": sku,
+            "name": prod.name,
+            "deal_score": deal_score,
+            "verdict": verdict,
+            "reasons": reasons,
+            "fit_advice": fit_advice,
+            "stock_note": stock_note,
+            "return_risk": return_risk,
+            "bundle": best_bundle
+        })
+
+    gross_profit = total_revenue - total_cost
+    margin_pct = (gross_profit / total_revenue) if total_revenue > 0 else 0.0
+
+    econ_status = "profit"
+    if total_revenue < total_cost:
+        econ_status = "loss"
+    elif margin_pct < margin_floor:
+        econ_status = "thin"
+
+    sentinel_eval = SentinelGuard.evaluate_price_change("CART", total_cost, total_revenue)
+    sentinel_verdict = "APPROVE" if sentinel_eval["decision"] == "APPROVE" else ("BLOCK" if sentinel_eval["decision"] == "BLOCK" else "NEEDS_HUMAN")
+
+    summary_text = f"Your cart contains {len(lines)} item(s) totaling ${total_revenue:.2f} with strong savings and estimated delivery in 2 business days. Profit Guard status is {econ_status}."
+    provider = "template"
+    model = "mock-model"
+    latency_ms = 15
+
+    engine.log_activity(
+        agent="Concierge",
+        read=[f"products.{i.sku}" for i in req.items],
+        wrote=["cart.insights"],
+        handed_off_to="Sentinel",
+        reasoning=f"Computed cart insights for {len(req.items)} items with margin {margin_pct*100:.1f}%.",
+        provider=provider,
+        model=model,
+        latency_ms=latency_ms
+    )
+
+    safe_broadcast("cart_updated", "Concierge", {"items_count": len(req.items), "revenue": total_revenue, "margin_pct": margin_pct})
+
+    return {
+        "lines": lines,
+        "cart": {
+            "summary": summary_text,
+            "total_savings": round(total_savings, 2),
+            "provider": provider,
+            "model": model,
+            "latency_ms": latency_ms
+        },
+        "economics": {
+            "revenue": round(total_revenue, 2),
+            "cost": round(total_cost, 2),
+            "gross_profit": round(gross_profit, 2),
+            "margin_pct": round(margin_pct, 4),
+            "floor_pct": margin_floor,
+            "status": econ_status,
+            "sentinel_verdict": sentinel_verdict,
+            "note": f"Margin {margin_pct*100:.1f}% vs floor {margin_floor*100:.1f}%. Sentinel verdict: {sentinel_verdict}."
+        }
+    }
