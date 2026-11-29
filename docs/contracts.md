@@ -19,6 +19,12 @@ This document defines the complete interface contract between the FastAPI backen
 - `POST /api/approval-queue/{proposal_id}/decide` — Approve, reject, or rollback a proposed action.
   - **Body:** `{"decision": "approve" | "reject" | "rollback"}`
 - `GET /api/audit-log` — Retrieve immutable audit trail records.
+- `GET /llm/status` — LLM router status check.
+- `POST /event-bus/publish` — Publish an event to the event bus.
+- `POST /sentinel/evaluate-price` — Evaluate price change against Profit Guard rules.
+- `POST /sentinel/evaluate-refund` — Evaluate refund amount against automatic approval limit.
+- `POST /sentinel/evaluate-fraud` — Evaluate fraud and RTO risk.
+- `GET /stream` — Server-Sent Events (SSE) stream for real-time telemetry.
 
 ### Demo & Simulation Triggers
 - `POST /demo/reset` — Resets database to initial seed state.
