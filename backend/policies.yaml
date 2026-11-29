@@ -8,5 +8,8 @@ fraud_sentinel:
   high_risk_cod_threshold: 0.80
   suspicious_review_auto_hide: true
 
+inventory_policy:
+  reorder_value_cap: 5000.0
+
 guardrails_enforced: true
 approval_required_for_violations: true

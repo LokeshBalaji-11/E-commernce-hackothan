@@ -80,6 +80,17 @@ class ReviewModel(Base):
 
     product = relationship("ProductModel", back_populates="reviews")
 
+class DailySalesModel(Base):
+    __tablename__ = "daily_sales"
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"))
+    sku = Column(String, index=True)
+    date = Column(String, index=True) # YYYY-MM-DD
+    units = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    product = relationship("ProductModel")
+
 class CampaignModel(Base):
     __tablename__ = "campaigns"
     id = Column(Integer, primary_key=True, index=True)

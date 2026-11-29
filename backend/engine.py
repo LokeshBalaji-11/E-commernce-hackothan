@@ -69,6 +69,22 @@ class SentinelGuard:
         }
 
     @staticmethod
+    def evaluate_reorder(reorder_value: float) -> Dict[str, Any]:
+        policies = load_policies()
+        cap = policies.get("inventory_policy", {}).get("reorder_value_cap", 5000.0)
+        if reorder_value > cap:
+            return {
+                "decision": "NEEDS_HUMAN",
+                "reason": f"Reorder total value ${reorder_value:.2f} exceeds cap of ${cap:.2f}",
+                "evidence": {"reorder_value": reorder_value, "cap": cap}
+            }
+        return {
+            "decision": "APPROVE",
+            "reason": f"Reorder total value ${reorder_value:.2f} is within cap of ${cap:.2f}",
+            "evidence": {"reorder_value": reorder_value, "cap": cap}
+        }
+
+    @staticmethod
     def evaluate_fraud(rto_risk: float, is_suspicious_review: bool = False) -> Dict[str, Any]:
         policies = load_policies()
         cod_threshold = policies["fraud_sentinel"]["high_risk_cod_threshold"]
@@ -146,7 +162,8 @@ class AgentEngine:
             "review": "Merchant Co-Pilot",
             "inventory_aged": "Ops & Pricing",
             "returns_spike": "Fulfillment & CX",
-            "price_update_proposed": "Sentinel"
+            "price_update_proposed": "Sentinel",
+            "inventory_risk": "Ops & Pricing"
         }
         return routing_map.get(event_type, "Sentinel")
 

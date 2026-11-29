@@ -6,7 +6,7 @@ from backend.database import SessionLocal, init_db, engine
 from backend.models import (
     Base, ProductModel, InventoryModel, CustomerModel, OrderModel,
     ReturnModel, ReviewModel, CampaignModel, PriceHistoryModel,
-    AuditLogModel, ApprovalQueueModel, EventModel, SnapshotModel
+    AuditLogModel, ApprovalQueueModel, EventModel, SnapshotModel, DailySalesModel
 )
 
 def seed_database():
@@ -51,17 +51,40 @@ def seed_database():
     ]
 
     products = []
+    risk_skus = ["SKU-APP-002", "SKU-APP-010", "SKU-FTW-003"]
     for sku, name, cat, cost, price, age in product_data:
         margin = round((price - cost) / price, 4)
-        prod = ProductModel(sku=sku, name=name, category=cat, cost=cost, price=price, margin=margin, stock=50)
+        initial_stock = 40 if sku in risk_skus else 200
+        prod = ProductModel(sku=sku, name=name, category=cat, cost=cost, price=price, margin=margin, stock=initial_stock)
         db.add(prod)
         db.flush()
         products.append(prod)
 
-        # Inventory record
         inv = InventoryModel(product_id=prod.id, sku=sku, age_days=age, warehouse_location="Main-WH")
         db.add(inv)
 
+    db.commit()
+
+    # 1.5. Seed 120 days of daily unit sales per SKU
+    start_date = datetime.utcnow() - timedelta(days=120)
+    sales_batch = []
+    for prod in products:
+        is_risk_sku = prod.sku in risk_skus
+        base_demand = 12 if is_risk_sku else 4
+        for day_offset in range(120):
+            d = start_date + timedelta(days=day_offset)
+            dow = d.weekday()
+            weekly_boost = 3 if dow >= 5 else 0
+            trend_val = day_offset * 0.03
+            noise = random.randint(-1, 2)
+            units = max(0, int(base_demand + weekly_boost + trend_val + noise))
+            sales_batch.append(DailySalesModel(
+                product_id=prod.id,
+                sku=prod.sku,
+                date=d.strftime("%Y-%m-%d"),
+                units=units
+            ))
+    db.bulk_save_objects(sales_batch)
     db.commit()
 
     # 2. Customers (50 customers)
@@ -78,7 +101,7 @@ def seed_database():
         customers.append(cust)
     db.commit()
 
-    # 3. Orders (200+ orders, including 15 risky COD orders)
+    # 3. Orders
     orders = []
     payment_methods = ["COD", "prepaid"]
     for i in range(1, 215):
@@ -103,12 +126,10 @@ def seed_database():
         orders.append(order)
     db.commit()
 
-    # 4. Returns (including one jacket with 8+ returns citing "tight shoulders")
+    # 4. Returns
     target_jacket = products[0] # SKU-JKT-001
     return_reasons = ["tight shoulders", "too large", "wrong color", "defective zipper", "fabric quality"]
 
-    returns = []
-    # 8 returns for SKU-JKT-001 citing "tight shoulders"
     for j in range(1, 9):
         ord_item = OrderModel(
             order_id=f"ORD-RET-{j:03d}",
@@ -127,9 +148,7 @@ def seed_database():
             status="refunded"
         )
         db.add(ret)
-        returns.append(ret)
 
-    # 10 general returns
     for j in range(9, 20):
         ord_item = OrderModel(
             order_id=f"ORD-RET-{j:03d}",
@@ -148,32 +167,98 @@ def seed_database():
             status="approved"
         )
         db.add(ret)
-        returns.append(ret)
     db.commit()
 
-    # 5. Reviews (10 suspicious reviews)
+    # 5. Seed 150+ reviews labeled synthetic across products over the last 60 days
+    now = datetime.utcnow()
+    
+    # Target jacket SKU-JKT-001 reviews (12 fit reviews: 8 in last 30 days, 4 in prev 30 days)
+    jkt1 = products[0]
+    fit_comments_recent = [
+        "The shoulders feel tight and runs small overall.",
+        "Too small across the chest, runs tight.",
+        "Snug shoulders and tight fit.",
+        "Runs small, very tight fit.",
+        "Too small and tight shoulders.",
+        "Snug shoulders, runs small.",
+        "Tight fit and runs small.",
+        "Too small across shoulders."
+    ]
+    fit_comments_older = [
+        "Slightly tight fit.",
+        "Runs small in sleeves.",
+        "Snug fit.",
+        "A bit tight."
+    ]
+    
+    for idx, c in enumerate(fit_comments_recent):
+        rev = ReviewModel(
+            review_id=f"REV-SYN-JKT1-REC-{idx:03d}",
+            product_id=jkt1.id,
+            rating=2,
+            comment=c,
+            is_suspicious=False,
+            sentiment="negative",
+            created_at=now - timedelta(days=random.randint(1, 15))
+        )
+        db.add(rev)
+        
+    for idx, c in enumerate(fit_comments_older):
+        rev = ReviewModel(
+            review_id=f"REV-SYN-JKT1-OLD-{idx:03d}",
+            product_id=jkt1.id,
+            rating=3,
+            comment=c,
+            is_suspicious=False,
+            sentiment="neutral",
+            created_at=now - timedelta(days=random.randint(31, 55))
+        )
+        db.add(rev)
+
+    # 10 suspicious reviews explicitly flagged
     for k in range(1, 11):
         rev = ReviewModel(
             review_id=f"REV-SUSP-{k:03d}",
             product_id=random.choice(products).id,
-            rating=5 if k % 2 == 0 else 1,
-            comment="Amazing product best ever buy now!!!" if k % 2 == 0 else "Terrible fake scam do not buy worst ever.",
+            rating=1,
+            comment="Terrible fake scam do not buy worst ever.",
             is_suspicious=True,
-            sentiment="positive" if k % 2 == 0 else "negative"
+            sentiment="negative",
+            created_at=now - timedelta(days=random.randint(1, 30))
         )
         db.add(rev)
 
-    # 20 normal reviews
-    for k in range(11, 31):
+    # General random reviews for all products to hit 150+ total reviews
+    general_comments = [
+        "The zipper broke after two wears.",
+        "Stitching came loose on the seam.",
+        "Color different from pictures shown online.",
+        "Shipping was late and delayed.",
+        "Fabric feels thin and cheap fabric.",
+        "Price is a bit high for this quality.",
+        "Good quality overall, very pleased.",
+        "Amazing product best ever.",
+        "Fits true to size and comfortable."
+    ]
+
+    total_added = 12 + 4 + 10 # starting count
+    while total_added < 155:
+        p = random.choice(products)
+        c = random.choice(general_comments)
+        days_ago = random.randint(1, 58)
+        r_val = random.randint(1, 5)
         rev = ReviewModel(
-            review_id=f"REV-NORM-{k:03d}",
-            product_id=random.choice(products).id,
-            rating=4,
-            comment="Good quality, fits as expected.",
+            review_id=f"REV-SYN-GEN-{total_added:04d}",
+            product_id=p.id,
+            rating=r_val,
+            comment=c,
             is_suspicious=False,
-            sentiment="positive"
+            sentiment="neutral" if 2 <= r_val <= 4 else ("positive" if r_val > 3 else "negative"),
+            created_at=now - timedelta(days=days_ago)
         )
         db.add(rev)
+        total_added += 1
+
     db.commit()
 
     # 6. Campaigns, audit logs, approval queue, events
@@ -194,7 +279,7 @@ def seed_database():
 
     db.commit()
     db.close()
-    print("Database seeded successfully!")
+    print("Database seeded successfully with 150+ reviews!")
 
 if __name__ == "__main__":
     seed_database()

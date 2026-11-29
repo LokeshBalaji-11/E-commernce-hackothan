@@ -25,6 +25,12 @@ This document defines the complete interface contract between the FastAPI backen
 - `POST /sentinel/evaluate-refund` — Evaluate refund amount against automatic approval limit.
 - `POST /sentinel/evaluate-fraud` — Evaluate fraud and RTO risk.
 - `GET /stream` — Server-Sent Events (SSE) stream for real-time telemetry.
+- `GET /products/{sku}/review-intel` — Review intelligence breakdown, themes, quotes, and suggested fix for a product.
+- `GET /review-intel/summary` — Global review intelligence summary across themes and active spikes.
+- `GET /forecast/{sku}` — Demand forecasting history, 28-day forecast with confidence intervals, days of cover, stockout date, reorder quantity, MAPE, and status.
+- `GET /forecast/summary` — Summary of demand forecasting status and days of cover across all SKUs.
+- `GET /agents/status` — Status, roles, tools, and event handlers for all 5 agents.
+- `GET /llm/stats` — LLM provider status, call metrics, cache hits, and recent telemetry summary.
 
 ### Demo & Simulation Triggers
 - `POST /demo/reset` — Resets database to initial seed state.
