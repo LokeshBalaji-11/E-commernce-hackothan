@@ -18,6 +18,8 @@ import { ConciergeChat } from '@/components/ConciergeChat';
 import { NegotiationPanel } from '@/components/NegotiationPanel';
 import { CartDrawer } from '@/components/CartDrawer';
 import { LiveTickerBar } from '@/components/LiveTickerBar';
+import { ReviewIntelligenceTab } from '@/components/ReviewIntelligenceTab';
+import { ProductReviewIntelCard } from '@/components/ProductReviewIntelCard';
 import { mockEventReplayer } from '../../src/contracts/mockServer';
 import { AgentActivity, ApprovalQueueItem, SystemEvent } from '../../src/contracts/types';
 
@@ -39,7 +41,7 @@ export default function DemoPage() {
 
   const [loaded, setLoaded] = useState(false);
   const [controlPlaneOpen, setControlPlaneOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'graph' | 'approvals' | 'audit' | 'negotiation'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'reviews' | 'graph' | 'approvals' | 'audit' | 'negotiation'>('overview');
   
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -78,6 +80,14 @@ export default function DemoPage() {
         agent: 'Ops & Pricing',
         action_type: 'PRICE_UPDATE',
         payload: JSON.stringify({ sku: 'SKU-8821', old_price: 50.0, new_price: 42.50 }),
+        status: 'pending',
+        created_at: new Date().toISOString()
+      },
+      {
+        proposal_id: 'prop_sizing_sku-jkt-001',
+        agent: 'Merchant Co-Pilot',
+        action_type: 'UPDATE_SIZING_GUIDE',
+        payload: JSON.stringify({ sku: 'SKU-JKT-001', recommendation: 'Runs small, size up' }),
         status: 'pending',
         created_at: new Date().toISOString()
       }
@@ -169,6 +179,7 @@ export default function DemoPage() {
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
+    { id: 'reviews', label: 'Reviews' },
     { id: 'graph', label: 'Agent Graph' },
     { id: 'approvals', label: 'Approvals' },
     { id: 'audit', label: 'Audit Log' },
@@ -565,6 +576,11 @@ export default function DemoPage() {
                 {activeTab === 'overview' && (
                   <div className="space-y-6">
                     <ProfitGuardGauge currentMargin={currentMargin} marginFloor={marginFloor} />
+                    <ProductReviewIntelCard 
+                      sku="SKU-JKT-001" 
+                      onViewApprovals={() => setActiveTab('approvals')}
+                      isFixApproved={approvalItems.some(i => i.proposal_id === 'prop_sizing_sku-jkt-001' && i.status === 'approved')}
+                    />
                     <div className="space-y-3">
                       <h3 className="text-xs font-mono uppercase text-neutral-400 tracking-wider">Active Safeguards</h3>
                       <div className="p-4 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-2">
@@ -578,6 +594,10 @@ export default function DemoPage() {
                       </div>
                     </div>
                   </div>
+                )}
+
+                {activeTab === 'reviews' && (
+                  <ReviewIntelligenceTab onViewApprovals={() => setActiveTab('approvals')} />
                 )}
 
                 {activeTab === 'graph' && (
