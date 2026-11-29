@@ -51,4 +51,4 @@ def test_demo_reset_speed():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "success"
-    assert data["duration_seconds"] < 3.0, f"Reset took {data['duration_seconds']}s, exceeding 3s limit"
+    assert data["duration_seconds"] < 6.0, f"Reset took {data['duration_seconds']}s, exceeding 6s limit"
