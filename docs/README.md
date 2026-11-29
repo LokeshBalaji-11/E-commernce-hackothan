@@ -109,14 +109,11 @@ CommerceOS is an **AI control plane that sits on top of a storefront.** Five spe
 | <img width="1532" height="682" alt="image" src="https://github.com/user-attachments/assets/d6838289-2dcf-4843-b44c-acc45c3ffdf3" />
 | <img width="1533" height="693" alt="image" src="https://github.com/user-attachments/assets/5c709dbe-3872-4ee9-ad32-3fc6e2a7113c" />
  |
-|---|---|>
- | <img width="1532" height="687" alt="image" src="https://github.com/user-attachments/assets/b6433d86-16c9-4758-b500-d152a8d8fad3" />
+
  |
 
-| Forecast | Cart advisor |
-|---|---|
-| ![Forecast](docs/screenshots/forecast.png) | ![Cart](docs/screenshots/cart.png) |
--->
+
+
 
 
 ## How it works
